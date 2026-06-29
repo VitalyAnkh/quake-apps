@@ -265,7 +265,12 @@ export class ProfileBindingController {
    */
   resetProfileShortcutBindings() {
     for (const bindingName of this._allProfileShortcutBindingNames()) {
-      this._safeRemoveBinding(bindingName);
+      if (this._safeRemoveBinding(bindingName)) {
+        this._pendingRemovalBindingNames.delete(bindingName);
+      } else {
+        this._pendingRemovalBindingNames.add(bindingName);
+      }
+
       this._safeClearSlot(bindingName);
     }
   }

@@ -605,4 +605,56 @@ describe("profile binding controller", () => {
       true
     );
   });
+
+  it("blocks same-slot registration after enable reset fails to remove a stale binding", () => {
+    const {
+      addCalls,
+      controller,
+      registeredBindingNames,
+      warnings,
+    } = createHarness({
+      removeErrors: [["profile-shortcut-0", new Error("remove failed")]],
+    });
+
+    controller.resetProfileShortcutBindings();
+
+    const result = controller.registerProfile(
+      profile({ id: "p_new", shortcut: "<Super>n" }),
+      0,
+      () => {}
+    );
+
+    assert.equal(result, false);
+    assert.equal(addCalls.length, 0);
+    assert.equal(registeredBindingNames.has("p_new"), false);
+    assert.equal(
+      warnings.some((message) => /profile-shortcut-0/.test(message)),
+      true
+    );
+    assert.equal(
+      warnings.some((message) => /pending removal/.test(message)),
+      true
+    );
+  });
+
+  it("allows same-slot registration after a later enable reset removes a stale binding", () => {
+    const removeErrors = new Map([
+      ["profile-shortcut-0", new Error("remove failed")],
+    ]);
+    const { addCalls, controller, registeredBindingNames } = createHarness({
+      removeErrors,
+    });
+    const newProfile = profile({ id: "p_new", shortcut: "<Super>n" });
+
+    controller.resetProfileShortcutBindings();
+    assert.equal(controller.registerProfile(newProfile, 0, () => {}), false);
+
+    removeErrors.delete("profile-shortcut-0");
+    controller.resetProfileShortcutBindings();
+
+    assert.equal(controller.registerProfile(newProfile, 0, () => {}), true);
+    assert.equal(addCalls.length, 1);
+    assert.equal(addCalls[0].name, "profile-shortcut-0");
+    assert.equal(registeredBindingNames.get("p_new"), "profile-shortcut-0");
+  });
 });
