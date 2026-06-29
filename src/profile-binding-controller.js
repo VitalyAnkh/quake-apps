@@ -152,16 +152,10 @@ export class ProfileBindingController {
         `Unable to remove Quake Terminal shortcut for profile ${profileId}: ${error}`
       );
     } finally {
-      try {
-        this._clearSlot(bindingName);
-      } catch (error) {
+      if (!this._safeClearSlot(bindingName)) {
         removed = false;
-        this._warn(
-          `Unable to clear Quake Terminal shortcut slot ${bindingName}: ${error}`
-        );
-      } finally {
-        this._registeredBindingNames.delete(profileId);
       }
+      this._registeredBindingNames.delete(profileId);
     }
 
     return removed;
@@ -177,7 +171,7 @@ export class ProfileBindingController {
 
     for (const bindingName of this._allProfileShortcutBindingNames()) {
       if (!activeBindingNames.has(bindingName)) {
-        this._clearSlot(bindingName);
+        this._safeClearSlot(bindingName);
       }
     }
   }
@@ -189,7 +183,7 @@ export class ProfileBindingController {
    */
   clearProfileShortcutSlots() {
     for (const bindingName of this._allProfileShortcutBindingNames()) {
-      this._clearSlot(bindingName);
+      this._safeClearSlot(bindingName);
     }
   }
 
@@ -223,7 +217,7 @@ export class ProfileBindingController {
    * @returns {void}
    */
   _handleRegistrationFailure(bindingName, profile, warning) {
-    this._clearSlot(bindingName);
+    this._safeClearSlot(bindingName);
     this._warn(warning);
     this._notify(`Unable to register shortcut for ${profile.appId}.`);
   }
@@ -239,12 +233,20 @@ export class ProfileBindingController {
   }
 
   /**
-   * Clears one profile shortcut slot.
+   * Clears one profile shortcut slot without aborting the caller.
    *
    * @param {string} bindingName - GSettings keybinding slot name.
-   * @returns {void}
+   * @returns {boolean} Whether the slot was cleared.
    */
-  _clearSlot(bindingName) {
-    this._settings.set_strv(bindingName, []);
+  _safeClearSlot(bindingName) {
+    try {
+      this._settings.set_strv(bindingName, []);
+      return true;
+    } catch (error) {
+      this._warn(
+        `Unable to clear Quake Terminal shortcut slot ${bindingName}: ${error}`
+      );
+      return false;
+    }
   }
 }

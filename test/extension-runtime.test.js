@@ -16,6 +16,8 @@ function profile(overrides = {}) {
 
 function createHarness(options = {}) {
   const strv = new Map();
+  const setCalls = [];
+  const setErrors = new Map(options.setErrors ?? []);
   const removedBindings = [];
   const removeErrors = new Map(options.removeErrors ?? []);
   const warnings = [];
@@ -25,6 +27,18 @@ function createHarness(options = {}) {
   const registeredBindingNames = options.registeredBindingNames ?? new Map();
   const settings = {
     set_strv(name, value) {
+      setCalls.push({ name, value: [...value] });
+
+      if (setErrors.has(name)) {
+        const error = setErrors.get(name);
+        const resolvedError =
+          typeof error === "function" ? error([...value]) : error;
+
+        if (resolvedError) {
+          throw resolvedError;
+        }
+      }
+
       strv.set(name, [...value]);
     },
   };
@@ -64,6 +78,7 @@ function createHarness(options = {}) {
     notifications,
     registeredBindingNames,
     removedBindings,
+    setCalls,
     strv,
     warnings,
   };
@@ -238,6 +253,84 @@ describe("profile binding controller", () => {
     assert.deepEqual(strv.get("profile-shortcut-0"), []);
     assert.deepEqual(strv.get("profile-shortcut-1"), ["<Super>active"]);
     assert.deepEqual(strv.get("profile-shortcut-2"), []);
+  });
+
+  it("continues clearing all derived slots when one slot clear throws", () => {
+    const { controller, setCalls, strv, warnings } = createHarness({
+      setErrors: [["profile-shortcut-0", new Error("slot 0 failed")]],
+    });
+
+    strv.set("profile-shortcut-1", ["<Super>b"]);
+
+    controller.clearProfileShortcutSlots();
+
+    assert.equal(setCalls.length, MAX_PROFILE_COUNT);
+    assert.deepEqual(setCalls[0], { name: "profile-shortcut-0", value: [] });
+    assert.deepEqual(setCalls[MAX_PROFILE_COUNT - 1], {
+      name: `profile-shortcut-${MAX_PROFILE_COUNT - 1}`,
+      value: [],
+    });
+    assert.deepEqual(strv.get("profile-shortcut-1"), []);
+    assert.match(warnings[0], /profile-shortcut-0/);
+    assert.match(warnings[0], /slot 0 failed/);
+  });
+
+  it("continues sweeping stale slots when one stale slot clear throws", () => {
+    const registeredBindingNames = new Map([
+      ["p_active", "profile-shortcut-1"],
+    ]);
+    const { controller, setCalls, strv, warnings } = createHarness({
+      registeredBindingNames,
+      setErrors: [["profile-shortcut-0", new Error("stale clear failed")]],
+    });
+
+    strv.set("profile-shortcut-0", ["<Super>stale0"]);
+    strv.set("profile-shortcut-1", ["<Super>active"]);
+    strv.set("profile-shortcut-2", ["<Super>stale2"]);
+
+    controller.sweepProfileShortcutSlots();
+
+    assert.equal(
+      setCalls.some((call) => call.name === "profile-shortcut-1"),
+      false
+    );
+    assert.equal(
+      setCalls.some((call) => call.name === "profile-shortcut-2"),
+      true
+    );
+    assert.deepEqual(strv.get("profile-shortcut-1"), ["<Super>active"]);
+    assert.deepEqual(strv.get("profile-shortcut-2"), []);
+    assert.match(warnings[0], /stale clear failed/);
+  });
+
+  it("does not record a failed registration when failure slot cleanup throws", () => {
+    const { controller, registeredBindingNames, warnings } = createHarness({
+      addResults: [0],
+      failureAction: "NONE",
+      setErrors: [
+        [
+          "profile-shortcut-6",
+          (value) => (value.length === 0 ? new Error("cleanup failed") : null),
+        ],
+      ],
+    });
+
+    const result = controller.registerProfile(
+      profile({ id: "p_cleanup", appId: "org.example.Cleanup.desktop" }),
+      6,
+      () => {}
+    );
+
+    assert.equal(result, false);
+    assert.equal(registeredBindingNames.has("p_cleanup"), false);
+    assert.equal(
+      warnings.some((message) => /cleanup failed/.test(message)),
+      true
+    );
+    assert.equal(
+      warnings.some((message) => /addKeybinding returned 0/.test(message)),
+      true
+    );
   });
 
   it("clears all derived profile shortcut slots on shutdown", () => {
