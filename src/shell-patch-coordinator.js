@@ -29,15 +29,20 @@ export class ShellPatchCoordinator {
    * Creates a shell patch coordinator.
    */
   constructor() {
+    this._installed = false;
     this._originalShouldAnimateActor = null;
+    this._installedShouldAnimateActor = null;
     this._managedActors = new Set();
+    this._pendingActors = new WeakSet();
   }
 
   /**
    * Installs the shared shell close-animation patch once.
+   *
+   * @returns {void}
    */
   install() {
-    if (this._originalShouldAnimateActor !== null) {
+    if (this._installed) {
       return;
     }
 
@@ -48,24 +53,39 @@ export class ShellPatchCoordinator {
     Main.wm._shouldAnimateActor = function (actor, types) {
       return coordinator._shouldAnimateActor(this, actor, types);
     };
+    this._installedShouldAnimateActor = Main.wm._shouldAnimateActor;
+    this._installed = true;
   }
 
   /**
    * Restores the original shell close-animation function and forgets actors.
+   *
+   * @returns {void}
    */
   uninstall() {
-    if (this._originalShouldAnimateActor !== null) {
+    if (
+      this._installed &&
+      Main.wm._shouldAnimateActor === this._installedShouldAnimateActor
+    ) {
       Main.wm._shouldAnimateActor = this._originalShouldAnimateActor;
-      this._originalShouldAnimateActor = null;
+    } else if (this._installed) {
+      console.warn(
+        "Quake Terminal shell patch restore skipped because patch owner changed."
+      );
     }
 
+    this._installed = false;
+    this._originalShouldAnimateActor = null;
+    this._installedShouldAnimateActor = null;
     this._managedActors.clear();
+    this._pendingActors = new WeakSet();
   }
 
   /**
    * Registers an actor for the shared close-animation patch.
    *
    * @param {object|null|undefined} actor - Actor to manage.
+   * @returns {void}
    */
   registerActor(actor) {
     if (actor) {
@@ -77,6 +97,7 @@ export class ShellPatchCoordinator {
    * Unregisters an actor from the shared close-animation patch.
    *
    * @param {object|null|undefined} actor - Actor to stop managing.
+   * @returns {void}
    */
   unregisterActor(actor) {
     if (actor) {
@@ -146,10 +167,18 @@ export class ShellPatchCoordinator {
    * @returns {boolean} True when the custom close animation was installed.
    */
   _installManagedCloseAnimation(actor) {
+    if (this._pendingActors.has(actor)) {
+      return true;
+    }
+
     const originalEase = actor.ease;
+    const pendingActors = this._pendingActors;
+
+    pendingActors.add(actor);
 
     actor.ease = function () {
       actor.ease = originalEase;
+      pendingActors.delete(actor);
 
       originalEase.call(actor, {
         mode: Clutter.AnimationMode.EASE_OUT_QUAD,
