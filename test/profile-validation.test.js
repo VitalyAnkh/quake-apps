@@ -12,17 +12,32 @@ import {
   validateProfiles,
 } from "../src/profile-validation.js";
 
+function assertErrorIncludes(error, expected) {
+  const actual = Object.fromEntries(
+    Object.keys(expected).map((key) => [key, error[key]])
+  );
+
+  assert.deepEqual(actual, expected);
+}
+
 describe("profile-validation", () => {
   it("reports non-array profile lists as invalid", () => {
     for (const profiles of [null, {}, "not-array"]) {
-      assert.deepEqual(validateProfiles(profiles), {
-        valid: false,
-        errors: [
-          {
-            code: "invalid-profiles",
-            profileId: "",
-          },
-        ],
+      const result = validateProfiles(profiles);
+
+      assert.equal(result.valid, false);
+      assert.equal(result.errors.length, 1);
+      assertErrorIncludes(result.errors[0], {
+        code: "invalid-profiles",
+        scope: "profiles",
+        field: null,
+        profileIndex: null,
+        profileId: null,
+        otherProfileIndex: null,
+        otherProfileId: null,
+        value: null,
+        limit: null,
+        count: null,
       });
     }
   });
@@ -41,6 +56,22 @@ describe("profile-validation", () => {
       result.errors.map((error) => error.code),
       ["missing-app", "missing-shortcut"]
     );
+    assertErrorIncludes(result.errors[0], {
+      code: "missing-app",
+      scope: "profile",
+      field: "appId",
+      profileIndex: 0,
+      profileId: "p_missing",
+      value: null,
+    });
+    assertErrorIncludes(result.errors[1], {
+      code: "missing-shortcut",
+      scope: "profile",
+      field: "shortcut",
+      profileIndex: 0,
+      profileId: "p_missing",
+      value: null,
+    });
   });
 
   it("rejects duplicate profile ids", () => {
@@ -58,9 +89,16 @@ describe("profile-validation", () => {
     ]);
 
     assert.equal(result.valid, false);
-    assert.equal(result.errors[0].code, "duplicate-id");
-    assert.equal(result.errors[0].profileId, "p_same");
-    assert.equal(result.errors[0].otherProfileId, "p_same");
+    assertErrorIncludes(result.errors[0], {
+      code: "duplicate-id",
+      scope: "profiles",
+      field: "id",
+      profileIndex: 1,
+      profileId: "p_same",
+      otherProfileIndex: 0,
+      otherProfileId: "p_same",
+      value: "p_same",
+    });
   });
 
   it("rejects duplicate apps in version 1", () => {
@@ -78,8 +116,16 @@ describe("profile-validation", () => {
     ]);
 
     assert.equal(result.valid, false);
-    assert.equal(result.errors[0].code, "duplicate-app");
-    assert.equal(result.errors[0].value, "a.desktop");
+    assertErrorIncludes(result.errors[0], {
+      code: "duplicate-app",
+      scope: "profiles",
+      field: "appId",
+      profileIndex: 1,
+      profileId: "p_2",
+      otherProfileIndex: 0,
+      otherProfileId: "p_1",
+      value: "a.desktop",
+    });
   });
 
   it("rejects duplicate shortcuts", () => {
@@ -97,8 +143,16 @@ describe("profile-validation", () => {
     ]);
 
     assert.equal(result.valid, false);
-    assert.equal(result.errors[0].code, "duplicate-shortcut");
-    assert.equal(result.errors[0].value, "<Super>a");
+    assertErrorIncludes(result.errors[0], {
+      code: "duplicate-shortcut",
+      scope: "profiles",
+      field: "shortcut",
+      profileIndex: 1,
+      profileId: "p_2",
+      otherProfileIndex: 0,
+      otherProfileId: "p_1",
+      value: "<Super>a",
+    });
   });
 
   it("rejects more profiles than available shortcut slots", () => {
@@ -114,9 +168,16 @@ describe("profile-validation", () => {
     const result = validateProfiles(profiles);
 
     assert.equal(result.valid, false);
-    assert.equal(result.errors[0].code, "too-many-profiles");
-    assert.equal(result.errors[0].profileId, "");
-    assert.equal(result.errors[0].value, MAX_PROFILE_COUNT + 1);
+    assertErrorIncludes(result.errors[0], {
+      code: "too-many-profiles",
+      scope: "profiles",
+      field: null,
+      profileIndex: null,
+      profileId: null,
+      value: MAX_PROFILE_COUNT + 1,
+      limit: MAX_PROFILE_COUNT,
+      count: MAX_PROFILE_COUNT + 1,
+    });
   });
 
   it("returns only enabled valid runtime profiles", () => {
@@ -180,7 +241,7 @@ describe("profile-validation", () => {
     );
   });
 
-  it("filters enabled runtime profiles that duplicate disabled profiles", () => {
+  it("fails closed across disabled profiles before runtime filtering", () => {
     const profiles = [
       createDefaultProfile({
         id: "p_disabled_app",
@@ -211,6 +272,7 @@ describe("profile-validation", () => {
       }),
     ];
 
+    assert.equal(validateProfiles(profiles).valid, false);
     assert.deepEqual(
       getValidRuntimeProfiles(profiles).map((profile) => profile.id),
       ["p_valid"]
