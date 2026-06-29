@@ -18,6 +18,10 @@
   },
   "homepage": "https://github.com/diegodario88/quake-terminal#readme",
   "sideEffects": false,
+  "scripts": {
+    "test": "node --test",
+    "check": "npm test && npx eslint . && make compile"
+  },
   "devDependencies": {
     "@girs/gnome-shell": "^48.0.2",
     "@semantic-release/changelog": "^6.0.3",
