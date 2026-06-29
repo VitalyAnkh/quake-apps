@@ -25,6 +25,8 @@ import {
   gettext as _,
 } from "resource:///org/gnome/shell/extensions/extension.js";
 import * as Main from "resource:///org/gnome/shell/ui/main.js";
+import { isHotkeyRuntimeReady } from "./extension-runtime-guards.js";
+import { PendingProfileActions } from "./pending-profile-actions.js";
 import { ProfileBindingController } from "./profile-binding-controller.js";
 import { diffProfiles } from "./profile-diff.js";
 import { loadProfiles } from "./profile-store.js";
@@ -40,6 +42,8 @@ const PROFILE_ACTION_MODES =
 
 export default class QuakeTerminalExtension extends Extension {
   enable() {
+    this._isEnabled = true;
+    this._isDisposed = false;
     this._settings = this.getSettings();
     this._appSystem = Shell.AppSystem.get_default();
     this._profiles = [];
@@ -48,6 +52,7 @@ export default class QuakeTerminalExtension extends Extension {
     this._registeredBindingNames = new Map();
     this._profileSlots = new Map();
     this._profilesChangedId = null;
+    this._pendingProfileActions = new PendingProfileActions();
     this._bindingController = new ProfileBindingController({
       settings: this._settings,
       windowManager: Main.wm,
@@ -68,6 +73,9 @@ export default class QuakeTerminalExtension extends Extension {
   }
 
   disable() {
+    this._isEnabled = false;
+    this._isDisposed = true;
+
     const cleanupStep = (description, callback) => {
       try {
         callback();
@@ -123,6 +131,8 @@ export default class QuakeTerminalExtension extends Extension {
       this._registeredBindingNames = null;
       this._profileSlots = null;
       this._bindingController = null;
+      this._pendingProfileActions?.clear();
+      this._pendingProfileActions = null;
       this._profilesChangedId = null;
       this._patchCoordinator = null;
     }
@@ -157,8 +167,11 @@ export default class QuakeTerminalExtension extends Extension {
     }
 
     const nextProfiles = getValidRuntimeProfiles(loadedProfiles);
-    const actions = this._bindingController.includeMissingRegistrationActions(
-      diffProfiles(this._profiles, nextProfiles),
+    const actions = this._pendingProfileActions.merge(
+      this._bindingController.includeMissingRegistrationActions(
+        diffProfiles(this._profiles, nextProfiles),
+        nextProfiles
+      ),
       nextProfiles
     );
 
@@ -168,7 +181,9 @@ export default class QuakeTerminalExtension extends Extension {
       for (const action of actions) {
         try {
           this._applyProfileAction(action);
+          this._pendingProfileActions.recordSuccess(action);
         } catch (error) {
+          this._pendingProfileActions.recordFailure(action, nextProfiles);
           console.warn(
             `Unable to apply Quake Terminal profile action ${JSON.stringify(action)}: ${error}`
           );
@@ -310,6 +325,10 @@ export default class QuakeTerminalExtension extends Extension {
    * @returns {Promise<void>} Promise resolved after toggle handling finishes.
    */
   async _handleProfileHotkey(profileId) {
+    if (!isHotkeyRuntimeReady(this)) {
+      return;
+    }
+
     const profile = this._profilesById.get(profileId);
 
     if (!profile) {

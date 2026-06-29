@@ -1,0 +1,36 @@
+/*
+ * Quake Terminal for GNOME Shell 45+
+ * Copyright 2025 Diego Dario
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU Lesser General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU Lesser General Public License for more details.
+ *
+ * You should have received a copy of the GNU Lesser General Public License
+ * along with this program.  If not, see <http://www.gnu.org/licenses/>.
+ *
+ * If this extension breaks your desktop you get to keep all of the pieces...
+ */
+
+/**
+ * Checks whether a hotkey callback still has a live extension runtime.
+ *
+ * @param {object} runtime - Extension instance or compatible runtime object.
+ * @returns {boolean} Whether profile hotkey handling may proceed.
+ */
+export function isHotkeyRuntimeReady(runtime) {
+  return Boolean(
+    runtime._isEnabled &&
+      !runtime._isDisposed &&
+      runtime._profilesById &&
+      runtime._quakeModesByProfileId &&
+      runtime._appSystem &&
+      runtime._patchCoordinator
+  );
+}
