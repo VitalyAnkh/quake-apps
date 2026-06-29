@@ -6,6 +6,7 @@ import Meta from "gi://Meta";
 import { PACKAGE_VERSION } from "resource:///org/gnome/shell/misc/config.js";
 import * as Main from "resource:///org/gnome/shell/ui/main.js";
 import { buildLaunchCommand } from "./launch-command.js";
+import { WindowStateRestorer } from "./window-state-restorer.js";
 import { selectNewWindow } from "./window-selection.js";
 
 const SHELL_VERSION = Number.parseInt(PACKAGE_VERSION.split(".")[0]);
@@ -98,6 +99,9 @@ export const QuakeMode = class {
     this._terminal = terminal;
     this._profile = profile;
     this._patchCoordinator = patchCoordinator;
+    this._windowStateRestorer = new WindowStateRestorer({
+      warn: (message) => _log(message),
+    });
     this._actorName = `quake-terminal-${profile.id}`;
     this._internalState = QuakeMode.LIFECYCLE.READY;
 
@@ -368,6 +372,7 @@ export const QuakeMode = class {
     const actor = this._getActorForCleanup();
 
     this._clearControlledActorName(actor);
+    this._windowStateRestorer.restore(this._terminalWindow);
 
     if (this._launchCancellable) {
       this._launchCancellable.cancel();
@@ -413,6 +418,7 @@ export const QuakeMode = class {
 
     this._terminal = null;
     this._terminalWindow = null;
+    this._windowStateRestorer.clear();
     this._internalState = QuakeMode.LIFECYCLE.DEAD;
     this._isTaskbarConfigured = null;
   }
@@ -592,14 +598,18 @@ export const QuakeMode = class {
    * to window mapping and sizing.
    */
   _adjustTerminalWindowPosition() {
-    if (!this.terminalWindow || !this.actor) {
+    const terminalWindow = this.terminalWindow;
+
+    if (!terminalWindow || !this.actor) {
       _log(
         `*** QuakeTerminal@_adjustTerminalWindowPosition - No terminalWindow || actor ***`
       );
       return;
     }
 
-    this.terminalWindow.stick();
+    this._windowStateRestorer.recordBeforeStick(terminalWindow);
+    terminalWindow.stick();
+    this._windowStateRestorer.recordStickMutation(terminalWindow);
 
     const mapSignalHandler = (
       /** @type {Shell.WM} */ wm,
@@ -793,7 +803,7 @@ export const QuakeMode = class {
 
     const shouldSkipTaskbar = this.windowConfig.skipTaskbar;
 
-    Object.defineProperty(terminalWindow, "skip_taskbar", {
+    this._windowStateRestorer.defineSkipTaskbarOverride(terminalWindow, {
       get() {
         if (terminalWindow && shouldSkipTaskbar) {
           return true;
@@ -836,17 +846,28 @@ export const QuakeMode = class {
 
   _handleAlwaysOnTop() {
     const shouldAlwaysOnTop = this.windowConfig.alwaysOnTop;
+    const terminalWindow = this.terminalWindow;
 
-    if (!shouldAlwaysOnTop && !this.terminalWindow.is_above()) {
+    if (!terminalWindow) {
       return;
     }
 
-    if (!shouldAlwaysOnTop && this.terminalWindow.is_above()) {
-      this.terminalWindow.unmake_above();
+    const isAbove = terminalWindow.is_above();
+
+    if (!shouldAlwaysOnTop && !isAbove) {
       return;
     }
 
-    this.terminalWindow.make_above();
+    this._windowStateRestorer.recordBeforeAboveChange(terminalWindow);
+
+    if (!shouldAlwaysOnTop && isAbove) {
+      terminalWindow.unmake_above();
+      this._windowStateRestorer.recordAboveMutation(terminalWindow);
+      return;
+    }
+
+    terminalWindow.make_above();
+    this._windowStateRestorer.recordAboveMutation(terminalWindow);
   }
 
   /**

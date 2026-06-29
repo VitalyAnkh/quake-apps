@@ -23,6 +23,7 @@ pack: compile
 		--extra-source='profile-validation.js' \
 		--extra-source='profile-diff.js' \
 		--extra-source='launch-command.js' \
+		--extra-source='window-state-restorer.js' \
 		--extra-source='window-selection.js' \
 		--extra-source='shell-patch-coordinator.js' \
 		src
