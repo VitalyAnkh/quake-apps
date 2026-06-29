@@ -67,18 +67,22 @@ export class ProfileBindingController {
    * @returns {object[]} Actions with missing registration retries appended.
    */
   includeMissingRegistrationActions(actions, profiles) {
+    const nextActions = actions.map((action) =>
+      this._shouldRetryRebindAsRegister(action)
+        ? { ...action, type: "register" }
+        : action
+    );
     const scheduledRegistrationIds = new Set(
-      actions
+      nextActions
         .filter((action) => ["register", "rebind"].includes(action.type))
         .map((action) => action.profileId)
     );
     const scheduledUnregistrationIds = new Set(
-      actions
+      nextActions
         .filter((action) => action.type === "unregister")
         .map((action) => action.profileId)
     );
     const nextProfileIds = new Set(profiles.map((profile) => profile.id));
-    const nextActions = [...actions];
 
     for (const profileId of this._pendingRemovalProfileIds) {
       if (nextProfileIds.has(profileId)) {
@@ -268,6 +272,20 @@ export class ProfileBindingController {
   _allProfileShortcutBindingNames() {
     return Array.from({ length: MAX_PROFILE_COUNT }, (unusedValue, slot) =>
       this.bindingNameForSlot(slot)
+    );
+  }
+
+  /**
+   * Checks whether a rebind action should be retried as a fresh register.
+   *
+   * @param {object} action - Diff action.
+   * @returns {boolean} Whether rebind has no old binding to remove.
+   */
+  _shouldRetryRebindAsRegister(action) {
+    return (
+      action.type === "rebind" &&
+      !this._registeredBindingNames.has(action.profileId) &&
+      !this._pendingRemovalProfileIds.has(action.profileId)
     );
   }
 

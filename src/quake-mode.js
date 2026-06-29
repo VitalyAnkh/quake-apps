@@ -6,6 +6,7 @@ import Meta from "gi://Meta";
 import { PACKAGE_VERSION } from "resource:///org/gnome/shell/misc/config.js";
 import * as Main from "resource:///org/gnome/shell/ui/main.js";
 import { buildLaunchCommand } from "./launch-command.js";
+import { selectNewWindow } from "./window-selection.js";
 
 const SHELL_VERSION = Number.parseInt(PACKAGE_VERSION.split(".")[0]);
 
@@ -323,11 +324,50 @@ export const QuakeMode = class {
     this._registeredActor = null;
   }
 
+  /**
+   * Returns the best actor candidate for destroy-time cleanup.
+   *
+   * @returns {object | null} Actor controlled by this instance, when available.
+   */
+  _getActorForCleanup() {
+    let actor = null;
+
+    try {
+      actor = this._terminalWindow
+        ? this._terminalWindow.get_compositor_private()
+        : null;
+    } catch (error) {
+      _log(`*** QuakeTerminal@_getActorForCleanup - ${error} ***`);
+    }
+
+    return actor ?? this._registeredActor;
+  }
+
+  /**
+   * Clears this profile's actor name without aborting destroy.
+   *
+   * @param {object | null} actor - Actor candidate.
+   * @returns {void}
+   */
+  _clearControlledActorName(actor) {
+    if (!actor) {
+      return;
+    }
+
+    try {
+      if (actor.get_name() === this._actorName) {
+        actor.set_name("");
+      }
+    } catch (error) {
+      _log(`*** QuakeTerminal@_clearControlledActorName - ${error} ***`);
+    }
+  }
+
   destroy() {
     _log(`*** QuakeTerminal@destroy - Starting destroy action ***`);
-    const actor = this._terminalWindow
-      ? this._terminalWindow.get_compositor_private()
-      : null;
+    const actor = this._getActorForCleanup();
+
+    this._clearControlledActorName(actor);
 
     if (this._launchCancellable) {
       this._launchCancellable.cancel();
@@ -428,13 +468,11 @@ export const QuakeMode = class {
     );
     const cancellable = new Gio.Cancellable();
     this._launchCancellable = cancellable;
+    const windowsBeforeLaunch = this._terminal.get_windows();
 
     const promiseTerminalWindowInLessThanFiveSeconds = new Promise(
       (resolve, reject) => {
         const shellAppWindowsChangedHandler = () => {
-          GLib.Source.remove(this._sourceTimeoutLoopId);
-          this._sourceTimeoutLoopId = null;
-
           if (!this._terminal) {
             return reject(
               Error(
@@ -448,19 +486,32 @@ export const QuakeMode = class {
               `*** QuakeTerminal@_launchTerminalWindow - Not in STARTING state, ignoring windows-changed signal ***`
             );
 
-            this._terminal.disconnect(this._terminalChangedId);
+            if (this._terminalChangedId) {
+              this._terminal.disconnect(this._terminalChangedId);
+              this._terminalChangedId = null;
+            }
             return;
           }
 
-          if (this._terminal.get_n_windows() < 1) {
-            return reject(
-              Error(
-                `Quake-Terminal - App '${this._terminal.id}' is launched but no windows`
-              )
-            );
+          const ourWindow = selectNewWindow(
+            windowsBeforeLaunch,
+            this._terminal.get_windows()
+          );
+
+          if (!ourWindow) {
+            return;
           }
 
-          const ourWindow = this._terminal.get_windows()[0];
+          if (this._terminalChangedId) {
+            this._terminal.disconnect(this._terminalChangedId);
+            this._terminalChangedId = null;
+          }
+
+          if (this._sourceTimeoutLoopId) {
+            GLib.Source.remove(this._sourceTimeoutLoopId);
+            this._sourceTimeoutLoopId = null;
+          }
+
           /**
            * The window actor for this terminal window.
            *

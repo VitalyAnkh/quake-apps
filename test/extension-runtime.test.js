@@ -253,6 +253,32 @@ describe("profile binding controller", () => {
     ]);
   });
 
+  it("normalizes rebind actions without recorded bindings into register retries", () => {
+    const { controller } = createHarness();
+    const actions = controller.includeMissingRegistrationActions(
+      [{ type: "rebind", profileId: "p_retry" }],
+      [profile({ id: "p_retry", shortcut: "<Super>r" })]
+    );
+
+    assert.deepEqual(actions, [{ type: "register", profileId: "p_retry" }]);
+  });
+
+  it("preserves rebind actions while the old binding is pending removal", () => {
+    const registeredBindingNames = new Map([
+      ["p_pending", "profile-shortcut-0"],
+    ]);
+    const { controller } = createHarness({
+      registeredBindingNames,
+      pendingRemovalProfileIds: new Set(["p_pending"]),
+    });
+    const actions = controller.includeMissingRegistrationActions(
+      [{ type: "rebind", profileId: "p_pending" }],
+      [profile({ id: "p_pending", shortcut: "<Super>p" })]
+    );
+
+    assert.deepEqual(actions, [{ type: "rebind", profileId: "p_pending" }]);
+  });
+
   it("keeps a pending cleanup handle when removeKeybinding throws and clears it after retry", () => {
     const registeredBindingNames = new Map([
       ["p_bad", "profile-shortcut-0"],
