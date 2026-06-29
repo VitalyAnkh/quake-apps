@@ -1,0 +1,212 @@
+/* eslint jsdoc/require-jsdoc: off */
+
+import assert from "node:assert/strict";
+import { describe, it } from "node:test";
+import {
+  MAX_PROFILE_COUNT,
+  createDefaultProfile,
+  loadProfiles,
+} from "../src/profile-store.js";
+import {
+  getValidRuntimeProfiles,
+  validateProfiles,
+} from "../src/profile-validation.js";
+
+describe("profile-validation", () => {
+  it("reports missing app and shortcut", () => {
+    const result = validateProfiles([
+      createDefaultProfile({
+        id: "p_missing",
+        appId: "",
+        shortcut: "",
+      }),
+    ]);
+
+    assert.equal(result.valid, false);
+    assert.deepEqual(
+      result.errors.map((error) => error.code),
+      ["missing-app", "missing-shortcut"]
+    );
+  });
+
+  it("rejects duplicate profile ids", () => {
+    const result = validateProfiles([
+      createDefaultProfile({
+        id: "p_same",
+        appId: "a.desktop",
+        shortcut: "<Super>a",
+      }),
+      createDefaultProfile({
+        id: "p_same",
+        appId: "b.desktop",
+        shortcut: "<Super>b",
+      }),
+    ]);
+
+    assert.equal(result.valid, false);
+    assert.equal(result.errors[0].code, "duplicate-id");
+    assert.equal(result.errors[0].profileId, "p_same");
+    assert.equal(result.errors[0].otherProfileId, "p_same");
+  });
+
+  it("rejects duplicate apps in version 1", () => {
+    const result = validateProfiles([
+      createDefaultProfile({
+        id: "p_1",
+        appId: "a.desktop",
+        shortcut: "<Super>a",
+      }),
+      createDefaultProfile({
+        id: "p_2",
+        appId: "a.desktop",
+        shortcut: "<Super>b",
+      }),
+    ]);
+
+    assert.equal(result.valid, false);
+    assert.equal(result.errors[0].code, "duplicate-app");
+    assert.equal(result.errors[0].value, "a.desktop");
+  });
+
+  it("rejects duplicate shortcuts", () => {
+    const result = validateProfiles([
+      createDefaultProfile({
+        id: "p_1",
+        appId: "a.desktop",
+        shortcut: "<Super>a",
+      }),
+      createDefaultProfile({
+        id: "p_2",
+        appId: "b.desktop",
+        shortcut: "<Super>a",
+      }),
+    ]);
+
+    assert.equal(result.valid, false);
+    assert.equal(result.errors[0].code, "duplicate-shortcut");
+    assert.equal(result.errors[0].value, "<Super>a");
+  });
+
+  it("rejects more profiles than available shortcut slots", () => {
+    const profiles = Array.from(
+      { length: MAX_PROFILE_COUNT + 1 },
+      (unusedValue, index) =>
+        createDefaultProfile({
+          id: `p_${index}`,
+          appId: `app-${index}.desktop`,
+          shortcut: `<Super>${index}`,
+        })
+    );
+    const result = validateProfiles(profiles);
+
+    assert.equal(result.valid, false);
+    assert.equal(result.errors[0].code, "too-many-profiles");
+    assert.equal(result.errors[0].profileId, "");
+    assert.equal(result.errors[0].value, MAX_PROFILE_COUNT + 1);
+  });
+
+  it("returns only enabled valid runtime profiles", () => {
+    const profiles = [
+      createDefaultProfile({
+        id: "p_1",
+        appId: "a.desktop",
+        shortcut: "<Super>a",
+      }),
+      createDefaultProfile({
+        id: "p_2",
+        appId: "b.desktop",
+        shortcut: "<Super>b",
+        enabled: false,
+      }),
+      createDefaultProfile({ id: "p_3", appId: "", shortcut: "<Super>c" }),
+    ];
+
+    assert.deepEqual(
+      getValidRuntimeProfiles(profiles).map((profile) => profile.id),
+      ["p_1"]
+    );
+  });
+
+  it("filters both participants in duplicate runtime profiles", () => {
+    const profiles = [
+      createDefaultProfile({
+        id: "p_app_a",
+        appId: "same.desktop",
+        shortcut: "<Super>a",
+      }),
+      createDefaultProfile({
+        id: "p_app_b",
+        appId: "same.desktop",
+        shortcut: "<Super>b",
+      }),
+      createDefaultProfile({
+        id: "p_shortcut_a",
+        appId: "shortcut-a.desktop",
+        shortcut: "<Super>s",
+      }),
+      createDefaultProfile({
+        id: "p_shortcut_b",
+        appId: "shortcut-b.desktop",
+        shortcut: "<Super>s",
+      }),
+      createDefaultProfile({
+        id: "p_valid",
+        appId: "valid.desktop",
+        shortcut: "<Super>v",
+      }),
+    ];
+
+    assert.deepEqual(
+      getValidRuntimeProfiles(profiles).map((profile) => profile.id),
+      ["p_valid"]
+    );
+  });
+
+  it("does not return runtime profiles when profile count exceeds slots", () => {
+    const profiles = Array.from(
+      { length: MAX_PROFILE_COUNT + 1 },
+      (unusedValue, index) =>
+        createDefaultProfile({
+          id: `p_${index}`,
+          appId: `app-${index}.desktop`,
+          shortcut: `<Super>${index}`,
+        })
+    );
+
+    assert.deepEqual(getValidRuntimeProfiles(profiles), []);
+  });
+
+  it("validates and filters normalized damaged JSON-derived profiles", () => {
+    const profiles = loadProfiles(
+      JSON.stringify([
+        [],
+        {
+          id: "p_empty_required",
+          appId: "",
+          shortcut: "",
+          window: [],
+        },
+        {
+          id: "p_good",
+          appId: "good.desktop",
+          shortcut: "<Super>g",
+          window: [],
+        },
+      ])
+    );
+    const result = validateProfiles(profiles);
+
+    assert.equal(result.valid, false);
+    assert.deepEqual(
+      result.errors.map((error) => error.code),
+      [
+        "missing-id",
+        "missing-app",
+        "missing-shortcut",
+        "missing-app",
+        "missing-shortcut",
+      ]
+    );
+    assert.deepEqual(getValidRuntimeProfiles(profiles), [profiles[2]]);
+  });
+});
