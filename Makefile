@@ -20,6 +20,7 @@ pack: compile
 		--extra-source='profile-validation.js' \
 		--extra-source='profile-diff.js' \
 		--extra-source='launch-command.js' \
+		--extra-source='shell-patch-coordinator.js' \
 		src
 	@FILE_SIZE_KB=$$($$(which stat) -c%s "$(PACKED_EXTENSION_FILE)" | awk '{printf "%.2f KB", $$1/1024}'); echo "Packed $(NAME): $$FILE_SIZE_KB"
 

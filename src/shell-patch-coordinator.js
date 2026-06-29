@@ -1,0 +1,166 @@
+/*
+ * Quake Terminal for GNOME Shell 45+
+ * Copyright 2025 Diego Dario
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU Lesser General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU Lesser General Public License for more details.
+ *
+ * You should have received a copy of the GNU Lesser General Public License
+ * along with this program.  If not, see <http://www.gnu.org/licenses/>.
+ *
+ * If this extension breaks your desktop you get to keep all of the pieces...
+ */
+
+import Clutter from "gi://Clutter";
+import * as Main from "resource:///org/gnome/shell/ui/main.js";
+
+/**
+ * Coordinates the shell close-animation patch shared by all Quake actors.
+ */
+export class ShellPatchCoordinator {
+  /**
+   * Creates a shell patch coordinator.
+   */
+  constructor() {
+    this._originalShouldAnimateActor = null;
+    this._managedActors = new Set();
+  }
+
+  /**
+   * Installs the shared shell close-animation patch once.
+   */
+  install() {
+    if (this._originalShouldAnimateActor !== null) {
+      return;
+    }
+
+    this._originalShouldAnimateActor = Main.wm._shouldAnimateActor;
+
+    const coordinator = this;
+
+    Main.wm._shouldAnimateActor = function (actor, types) {
+      return coordinator._shouldAnimateActor(this, actor, types);
+    };
+  }
+
+  /**
+   * Restores the original shell close-animation function and forgets actors.
+   */
+  uninstall() {
+    if (this._originalShouldAnimateActor !== null) {
+      Main.wm._shouldAnimateActor = this._originalShouldAnimateActor;
+      this._originalShouldAnimateActor = null;
+    }
+
+    this._managedActors.clear();
+  }
+
+  /**
+   * Registers an actor for the shared close-animation patch.
+   *
+   * @param {object|null|undefined} actor - Actor to manage.
+   */
+  registerActor(actor) {
+    if (actor) {
+      this._managedActors.add(actor);
+    }
+  }
+
+  /**
+   * Unregisters an actor from the shared close-animation patch.
+   *
+   * @param {object|null|undefined} actor - Actor to stop managing.
+   */
+  unregisterActor(actor) {
+    if (actor) {
+      this._managedActors.delete(actor);
+    }
+  }
+
+  /**
+   * Determines whether the shell should animate an actor.
+   *
+   * @param {object} shellWindowManager - Original shell window manager `this` value.
+   * @param {object} actor - Candidate window actor.
+   * @param {unknown} types - Shell animation type flags.
+   * @returns {boolean} Whether the actor should be animated.
+   */
+  _shouldAnimateActor(shellWindowManager, actor, types) {
+    if (
+      this._shouldUseManagedCloseAnimation(actor) &&
+      typeof actor.ease === "function"
+    ) {
+      return this._installManagedCloseAnimation(actor);
+    }
+
+    return this._callOriginalShouldAnimateActor(
+      shellWindowManager,
+      actor,
+      types
+    );
+  }
+
+  /**
+   * Checks whether the current shell path should use the managed close animation.
+   *
+   * @param {object} actor - Candidate window actor.
+   * @returns {boolean} Whether to use the custom close animation.
+   */
+  _shouldUseManagedCloseAnimation(actor) {
+    const stack = new Error().stack || "";
+
+    return stack.includes("_destroyWindow@") && this._managedActors.has(actor);
+  }
+
+  /**
+   * Delegates to the original shell animation predicate when available.
+   *
+   * @param {object} shellWindowManager - Original shell window manager `this` value.
+   * @param {object} actor - Candidate window actor.
+   * @param {unknown} types - Shell animation type flags.
+   * @returns {boolean} Original predicate result, or false if unavailable.
+   */
+  _callOriginalShouldAnimateActor(shellWindowManager, actor, types) {
+    if (typeof this._originalShouldAnimateActor !== "function") {
+      return false;
+    }
+
+    return this._originalShouldAnimateActor.call(
+      shellWindowManager,
+      actor,
+      types
+    );
+  }
+
+  /**
+   * Temporarily replaces actor.ease with the managed close animation.
+   *
+   * @param {object} actor - Registered window actor.
+   * @returns {boolean} True when the custom close animation was installed.
+   */
+  _installManagedCloseAnimation(actor) {
+    const originalEase = actor.ease;
+
+    actor.ease = function () {
+      actor.ease = originalEase;
+
+      originalEase.call(actor, {
+        mode: Clutter.AnimationMode.EASE_OUT_QUAD,
+        translation_y: actor.height * -1,
+        duration: 250,
+        onComplete: () => {
+          Main.wm._destroyWindowDone(Main.wm._shellwm, actor);
+        },
+      });
+    };
+
+    return true;
+  }
+}
