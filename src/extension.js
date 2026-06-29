@@ -116,7 +116,10 @@ export default class QuakeTerminalExtension extends Extension {
     }
 
     const nextProfiles = getValidRuntimeProfiles(loadedProfiles);
-    const actions = diffProfiles(this._profiles, nextProfiles);
+    const actions = this._includeMissingRegistrationActions(
+      diffProfiles(this._profiles, nextProfiles),
+      nextProfiles
+    );
 
     this._rebuildProfileMaps(nextProfiles);
 
@@ -139,6 +142,41 @@ export default class QuakeTerminalExtension extends Extension {
     this._profileSlots = new Map(
       profiles.map((profile, slot) => [profile.id, slot])
     );
+  }
+
+  /**
+   * Adds register actions for runtime profiles that are not currently bound.
+   *
+   * @param {import("./profile-diff.js").ProfileDiffAction[]} actions - Diff actions.
+   * @param {object[]} profiles - Runtime-valid profiles in slot order.
+   * @returns {import("./profile-diff.js").ProfileDiffAction[]} Actions with retry registrations.
+   */
+  _includeMissingRegistrationActions(actions, profiles) {
+    const scheduledRegistrationIds = new Set(
+      actions
+        .filter((action) =>
+          ["register", "rebind"].includes(action.type)
+        )
+        .map((action) => action.profileId)
+    );
+    const nextActions = [...actions];
+
+    for (const profile of profiles) {
+      if (
+        this._registeredBindingNames.has(profile.id) ||
+        scheduledRegistrationIds.has(profile.id)
+      ) {
+        continue;
+      }
+
+      nextActions.push({
+        type: "register",
+        profileId: profile.id,
+      });
+      scheduledRegistrationIds.add(profile.id);
+    }
+
+    return nextActions;
   }
 
   /**
@@ -170,8 +208,10 @@ export default class QuakeTerminalExtension extends Extension {
 
     this._settings.set_strv(bindingName, [profile.shortcut]);
 
+    let bindingAction = Meta.KeyBindingAction.NONE;
+
     try {
-      Main.wm.addKeybinding(
+      bindingAction = Main.wm.addKeybinding(
         bindingName,
         this._settings,
         Meta.KeyBindingFlags.IGNORE_AUTOREPEAT,
@@ -190,7 +230,28 @@ export default class QuakeTerminalExtension extends Extension {
       return;
     }
 
+    if (this._isBindingActionFailure(bindingAction)) {
+      this._settings.set_strv(bindingName, []);
+      console.warn(
+        `Unable to register Quake Terminal shortcut for profile ${profileId}: addKeybinding returned ${bindingAction}`
+      );
+      Main.notify(_(`Unable to register shortcut for ${profile.appId}.`));
+      return;
+    }
+
     this._registeredBindingNames.set(profileId, bindingName);
+  }
+
+  /**
+   * Checks whether a keybinding action means registration failed.
+   *
+   * @param {number} bindingAction - Action returned by Main.wm.addKeybinding().
+   * @returns {boolean} Whether keybinding registration failed.
+   */
+  _isBindingActionFailure(bindingAction) {
+    return (
+      bindingAction === Meta.KeyBindingAction.NONE || bindingAction === 0
+    );
   }
 
   /**
