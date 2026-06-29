@@ -25,70 +25,300 @@ import {
   gettext as _,
 } from "resource:///org/gnome/shell/extensions/extension.js";
 import * as Main from "resource:///org/gnome/shell/ui/main.js";
+import { diffProfiles } from "./profile-diff.js";
+import { loadProfiles } from "./profile-store.js";
+import {
+  getValidRuntimeProfiles,
+  validateProfiles,
+} from "./profile-validation.js";
 import { QuakeMode } from "./quake-mode.js";
+import { ShellPatchCoordinator } from "./shell-patch-coordinator.js";
+
+const PROFILE_ACTION_MODES =
+  Shell.ActionMode.NORMAL | Shell.ActionMode.OVERVIEW | Shell.ActionMode.POPUP;
 
 export default class QuakeTerminalExtension extends Extension {
   enable() {
     this._settings = this.getSettings();
     this._appSystem = Shell.AppSystem.get_default();
-    this._quakeMode = null;
+    this._profiles = [];
+    this._profilesById = new Map();
+    this._quakeModesByProfileId = new Map();
+    this._registeredBindingNames = new Map();
+    this._profileSlots = new Map();
+    this._profilesChangedId = null;
+    this._patchCoordinator = new ShellPatchCoordinator();
+    this._patchCoordinator.install();
 
-    Main.wm.addKeybinding(
-      "terminal-shortcut",
-      this._settings,
-      Meta.KeyBindingFlags.IGNORE_AUTOREPEAT,
-      Shell.ActionMode.NORMAL |
-        Shell.ActionMode.OVERVIEW |
-        Shell.ActionMode.POPUP,
-      () =>
-        this._handleQuakeModeTerminal().catch((reason) => console.log(reason))
+    this._profilesChangedId = this._settings.connect("changed::profiles", () =>
+      this._reloadProfiles()
     );
+    this._reloadProfiles();
   }
 
   disable() {
-    Main.wm.removeKeybinding("terminal-shortcut");
+    if (this._registeredBindingNames) {
+      for (const profileId of [...this._registeredBindingNames.keys()]) {
+        this._unregisterProfile(profileId);
+      }
+    }
 
-    if (this._quakeMode) {
-      this._quakeMode.destroy();
+    if (this._quakeModesByProfileId) {
+      for (const quakeMode of this._quakeModesByProfileId.values()) {
+        quakeMode.destroy();
+      }
+      this._quakeModesByProfileId.clear();
+    }
+
+    if (this._settings && this._profilesChangedId) {
+      this._settings.disconnect(this._profilesChangedId);
+    }
+
+    if (this._patchCoordinator) {
+      this._patchCoordinator.uninstall();
     }
 
     this._settings = null;
     this._appSystem = null;
-    this._quakeMode = null;
+    this._profiles = [];
+    this._profilesById = null;
+    this._quakeModesByProfileId = null;
+    this._registeredBindingNames = null;
+    this._profileSlots = null;
+    this._profilesChangedId = null;
+    this._patchCoordinator = null;
   }
 
-  _handleQuakeModeTerminal() {
-    if (this._quakeMode) {
-      if (
-        this._quakeMode._internalState === QuakeMode.LIFECYCLE.STARTING ||
-        this._quakeMode._internalState === QuakeMode.LIFECYCLE.CREATED_ACTOR
-      ) {
-        return Promise.resolve();
+  /**
+   * Loads normalized profiles from GSettings storage.
+   *
+   * @returns {object[]} Normalized profile candidates.
+   */
+  _loadProfilesFromSettings() {
+    return loadProfiles(this._settings.get_string("profiles"), {
+      warn: (message) => console.warn(message),
+    });
+  }
+
+  /**
+   * Reloads profile settings and applies runtime orchestration actions.
+   *
+   * @returns {void}
+   */
+  _reloadProfiles() {
+    const loadedProfiles = this._loadProfilesFromSettings();
+    const validationResult = validateProfiles(loadedProfiles);
+
+    if (!validationResult.valid) {
+      for (const error of validationResult.errors) {
+        console.warn(`Invalid Quake Terminal profile: ${JSON.stringify(error)}`);
       }
     }
 
-    if (
-      !this._quakeMode ||
-      this._quakeMode._internalState === QuakeMode.LIFECYCLE.DEAD
-    ) {
-      const terminalId = this._settings.get_string("terminal-id");
+    const nextProfiles = getValidRuntimeProfiles(loadedProfiles);
+    const actions = diffProfiles(this._profiles, nextProfiles);
 
-      if (!terminalId) {
-        Main.notify(_(`Select an application in Quake Terminal preferences.`));
-        return Promise.resolve();
-      }
+    this._rebuildProfileMaps(nextProfiles);
 
-      const terminal = this._appSystem.lookup_app(terminalId);
+    for (const action of actions) {
+      this._applyProfileAction(action);
+    }
+  }
 
-      if (!terminal) {
-        Main.notify(_(`No terminal found with id ${terminalId}. Skipping ...`));
-        return Promise.resolve();
-      }
+  /**
+   * Rebuilds profile lookup maps and keybinding slots.
+   *
+   * @param {object[]} profiles - Runtime-valid profiles in slot order.
+   * @returns {void}
+   */
+  _rebuildProfileMaps(profiles) {
+    this._profiles = profiles;
+    this._profilesById = new Map(
+      profiles.map((profile) => [profile.id, profile])
+    );
+    this._profileSlots = new Map(
+      profiles.map((profile, slot) => [profile.id, slot])
+    );
+  }
 
-      this._quakeMode = new QuakeMode(terminal, this._settings);
-      return this._quakeMode.toggle();
+  /**
+   * Returns the GSettings keybinding name for a profile slot.
+   *
+   * @param {string} profileId - Runtime profile id.
+   * @returns {string} Keybinding slot name.
+   */
+  _bindingNameForProfile(profileId) {
+    const slot = this._profileSlots.get(profileId);
+
+    return `profile-shortcut-${slot}`;
+  }
+
+  /**
+   * Registers a profile keybinding from the current runtime slot map.
+   *
+   * @param {string} profileId - Runtime profile id.
+   * @returns {void}
+   */
+  _registerProfile(profileId) {
+    const profile = this._profilesById.get(profileId);
+
+    if (!profile) {
+      return;
     }
 
-    return this._quakeMode.toggle();
+    const bindingName = this._bindingNameForProfile(profileId);
+
+    this._settings.set_strv(bindingName, [profile.shortcut]);
+
+    try {
+      Main.wm.addKeybinding(
+        bindingName,
+        this._settings,
+        Meta.KeyBindingFlags.IGNORE_AUTOREPEAT,
+        PROFILE_ACTION_MODES,
+        () =>
+          this._handleProfileHotkey(profileId).catch((reason) =>
+            console.log(reason)
+          )
+      );
+    } catch (error) {
+      this._settings.set_strv(bindingName, []);
+      console.warn(
+        `Unable to register Quake Terminal shortcut for profile ${profileId}: ${error}`
+      );
+      Main.notify(_(`Unable to register shortcut for ${profile.appId}.`));
+      return;
+    }
+
+    this._registeredBindingNames.set(profileId, bindingName);
+  }
+
+  /**
+   * Unregisters a profile keybinding using the stored binding name.
+   *
+   * @param {string} profileId - Runtime profile id.
+   * @returns {void}
+   */
+  _unregisterProfile(profileId) {
+    const bindingName = this._registeredBindingNames.get(profileId);
+
+    if (!bindingName) {
+      return;
+    }
+
+    Main.wm.removeKeybinding(bindingName);
+    this._settings.set_strv(bindingName, []);
+    this._registeredBindingNames.delete(profileId);
+  }
+
+  /**
+   * Applies one profile orchestration action.
+   *
+   * @param {import("./profile-diff.js").ProfileDiffAction} action - Profile action.
+   * @returns {void}
+   */
+  _applyProfileAction(action) {
+    switch (action.type) {
+      case "register":
+        this._registerProfile(action.profileId);
+        break;
+
+      case "unregister":
+        this._unregisterProfile(action.profileId);
+        break;
+
+      case "rebind":
+        this._unregisterProfile(action.profileId);
+        this._registerProfile(action.profileId);
+        break;
+
+      case "destroy":
+        this._destroyQuakeMode(action.profileId);
+        break;
+
+      case "apply-window-update":
+        this._applyWindowUpdate(action.profileId);
+        break;
+    }
+  }
+
+  /**
+   * Destroys and forgets a profile quake mode instance.
+   *
+   * @param {string} profileId - Runtime profile id.
+   * @returns {void}
+   */
+  _destroyQuakeMode(profileId) {
+    const quakeMode = this._quakeModesByProfileId.get(profileId);
+
+    if (!quakeMode) {
+      return;
+    }
+
+    quakeMode.destroy();
+    this._quakeModesByProfileId.delete(profileId);
+  }
+
+  /**
+   * Applies window-only profile updates to an existing quake mode.
+   *
+   * @param {string} profileId - Runtime profile id.
+   * @returns {void}
+   */
+  _applyWindowUpdate(profileId) {
+    const profile = this._profilesById.get(profileId);
+    const quakeMode = this._quakeModesByProfileId.get(profileId);
+
+    if (profile && quakeMode) {
+      quakeMode.updateProfile(profile);
+    }
+  }
+
+  /**
+   * Toggles the quake mode bound to a profile hotkey.
+   *
+   * @param {string} profileId - Runtime profile id.
+   * @returns {Promise<void>} Promise resolved after toggle handling finishes.
+   */
+  async _handleProfileHotkey(profileId) {
+    const profile = this._profilesById.get(profileId);
+
+    if (!profile) {
+      return;
+    }
+
+    let quakeMode = this._quakeModesByProfileId.get(profileId);
+
+    if (this._isQuakeModeBusy(quakeMode)) {
+      return;
+    }
+
+    if (!quakeMode || quakeMode._internalState === QuakeMode.LIFECYCLE.DEAD) {
+      const app = this._appSystem.lookup_app(profile.appId);
+
+      if (!app) {
+        Main.notify(_(`No application found with id ${profile.appId}.`));
+        return;
+      }
+
+      quakeMode = new QuakeMode(app, profile, this._patchCoordinator);
+      this._quakeModesByProfileId.set(profileId, quakeMode);
+    }
+
+    await quakeMode.toggle();
+  }
+
+  /**
+   * Checks whether a quake mode is still transitioning into existence.
+   *
+   * @param {QuakeMode | null | undefined} quakeMode - Candidate quake mode.
+   * @returns {boolean} Whether the quake mode is busy.
+   */
+  _isQuakeModeBusy(quakeMode) {
+    return (
+      !!quakeMode &&
+      (quakeMode._internalState === QuakeMode.LIFECYCLE.STARTING ||
+        quakeMode._internalState === QuakeMode.LIFECYCLE.CREATED_ACTOR)
+    );
   }
 }
