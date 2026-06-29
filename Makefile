@@ -17,6 +17,7 @@ pack: compile
 	@gnome-extensions pack --podir=po \
 		--extra-source='quake-mode.js' \
 		--extra-source='profile-store.js' \
+		--extra-source='profile-binding-controller.js' \
 		--extra-source='profile-validation.js' \
 		--extra-source='profile-diff.js' \
 		--extra-source='launch-command.js' \

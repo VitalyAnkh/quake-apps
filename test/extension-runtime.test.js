@@ -1,77 +1,217 @@
 /* eslint jsdoc/require-jsdoc: off */
 
 import assert from "node:assert/strict";
-import fs from "node:fs";
 import { describe, it } from "node:test";
-import { URL } from "node:url";
+import { ProfileBindingController } from "../src/profile-binding-controller.js";
+import { MAX_PROFILE_COUNT } from "../src/profile-store.js";
 
-const EXTENSION_SOURCE_PATH = new URL("../src/extension.js", import.meta.url);
-
-function readExtensionSource() {
-  return fs.readFileSync(EXTENSION_SOURCE_PATH, "utf8");
+function profile(overrides = {}) {
+  return {
+    id: "p_default",
+    appId: "org.example.App.desktop",
+    shortcut: "<Super>a",
+    ...overrides,
+  };
 }
 
-function extractMethod(source, methodName) {
-  const methodStart = source.indexOf(`  ${methodName}(`);
-  assert.notEqual(methodStart, -1, `${methodName} not found`);
+function createHarness(options = {}) {
+  const strv = new Map();
+  const removedBindings = [];
+  const warnings = [];
+  const notifications = [];
+  const addResults = [...(options.addResults ?? [1])];
+  const addCalls = [];
+  const registeredBindingNames = options.registeredBindingNames ?? new Map();
+  const settings = {
+    set_strv(name, value) {
+      strv.set(name, [...value]);
+    },
+  };
+  const windowManager = {
+    addKeybinding(name, passedSettings, flags, actionModes, handler) {
+      addCalls.push({ name, passedSettings, flags, actionModes, handler });
+      const result = addResults.shift() ?? 1;
 
-  const bodyStart = source.indexOf("{", methodStart);
-  assert.notEqual(bodyStart, -1, `${methodName} body not found`);
+      if (result instanceof Error) {
+        throw result;
+      }
 
-  let depth = 0;
-
-  for (let index = bodyStart; index < source.length; index += 1) {
-    if (source[index] === "{") {
-      depth += 1;
-    }
-
-    if (source[index] === "}") {
-      depth -= 1;
-    }
-
-    if (depth === 0) {
-      return source.slice(methodStart, index + 1);
-    }
-  }
-
-  assert.fail(`${methodName} body did not close`);
-}
-
-describe("extension runtime source", () => {
-  it("does not mark profile bindings registered when addKeybinding returns NONE", () => {
-    const source = readExtensionSource();
-    const registerProfile = extractMethod(source, "_registerProfile");
-    const addKeybindingIndex = registerProfile.indexOf("Main.wm.addKeybinding(");
-    const mapSetIndex = registerProfile.indexOf(
-      "this._registeredBindingNames.set(profileId, bindingName);"
-    );
-
-    assert.match(
-      registerProfile,
-      /bindingAction\s*=\s*Main\.wm\.addKeybinding\(/,
-      "addKeybinding return action must be captured"
-    );
-    assert.ok(addKeybindingIndex < mapSetIndex, "map write must follow addKeybinding");
-
-    const beforeMapSet = registerProfile.slice(addKeybindingIndex, mapSetIndex);
-
-    assert.match(
-      beforeMapSet,
-      /this\._isBindingActionFailure\(bindingAction\)/,
-      "addKeybinding failure action must be checked before recording registration"
-    );
-    assert.match(
-      beforeMapSet,
-      /this\._settings\.set_strv\(bindingName, \[\]\);/,
-      "failed addKeybinding action must clear the profile shortcut slot"
-    );
+      return result;
+    },
+    removeKeybinding(name) {
+      removedBindings.push(name);
+    },
+  };
+  const controller = new ProfileBindingController({
+    settings,
+    windowManager,
+    bindingFlags: "flags",
+    actionModes: "modes",
+    failureAction: options.failureAction ?? "NONE",
+    registeredBindingNames,
+    warn: (message) => warnings.push(message),
+    notify: (message) => notifications.push(message),
   });
 
-  it("treats both Meta NONE and zero keybinding actions as registration failures", () => {
-    const source = readExtensionSource();
-    const helper = extractMethod(source, "_isBindingActionFailure");
+  return {
+    addCalls,
+    controller,
+    notifications,
+    registeredBindingNames,
+    removedBindings,
+    strv,
+    warnings,
+  };
+}
 
-    assert.match(helper, /Meta\.KeyBindingAction\.NONE/);
-    assert.match(helper, /bindingAction\s*===\s*0/);
+describe("profile binding controller", () => {
+  it("clears the slot and does not record bindings when addKeybinding returns the configured failure action", () => {
+    const {
+      controller,
+      registeredBindingNames,
+      strv,
+      warnings,
+      notifications,
+    } = createHarness({ addResults: ["NONE"], failureAction: "NONE" });
+
+    const result = controller.registerProfile(
+      profile({ id: "p_fail" }),
+      3,
+      () => {}
+    );
+
+    assert.equal(result, false);
+    assert.deepEqual(strv.get("profile-shortcut-3"), []);
+    assert.equal(registeredBindingNames.has("p_fail"), false);
+    assert.equal(warnings.length, 1);
+    assert.equal(notifications.length, 1);
+  });
+
+  it("clears the slot and does not record bindings when addKeybinding returns zero", () => {
+    const { controller, registeredBindingNames, strv } = createHarness({
+      addResults: [0],
+      failureAction: "NONE",
+    });
+
+    const result = controller.registerProfile(
+      profile({ id: "p_zero" }),
+      4,
+      () => {}
+    );
+
+    assert.equal(result, false);
+    assert.deepEqual(strv.get("profile-shortcut-4"), []);
+    assert.equal(registeredBindingNames.has("p_zero"), false);
+  });
+
+  it("clears the slot and does not record bindings when addKeybinding throws", () => {
+    const {
+      controller,
+      registeredBindingNames,
+      strv,
+      warnings,
+      notifications,
+    } = createHarness({ addResults: [new Error("duplicate accelerator")] });
+
+    const result = controller.registerProfile(
+      profile({ id: "p_throw" }),
+      5,
+      () => {}
+    );
+
+    assert.equal(result, false);
+    assert.deepEqual(strv.get("profile-shortcut-5"), []);
+    assert.equal(registeredBindingNames.has("p_throw"), false);
+    assert.match(warnings[0], /duplicate accelerator/);
+    assert.equal(notifications.length, 1);
+  });
+
+  it("continues registering other profiles after one profile fails", () => {
+    const { controller, registeredBindingNames, strv } = createHarness({
+      addResults: [0, 11],
+      failureAction: "NONE",
+    });
+
+    const firstResult = controller.registerProfile(
+      profile({ id: "p_fail", shortcut: "<Super>f" }),
+      0,
+      () => {}
+    );
+    const secondResult = controller.registerProfile(
+      profile({ id: "p_ok", shortcut: "<Super>o" }),
+      1,
+      () => {}
+    );
+
+    assert.equal(firstResult, false);
+    assert.equal(secondResult, true);
+    assert.deepEqual(strv.get("profile-shortcut-0"), []);
+    assert.deepEqual(strv.get("profile-shortcut-1"), ["<Super>o"]);
+    assert.equal(registeredBindingNames.has("p_fail"), false);
+    assert.equal(registeredBindingNames.get("p_ok"), "profile-shortcut-1");
+  });
+
+  it("allows a failed profile to retry successfully on a later registration attempt", () => {
+    const { controller, registeredBindingNames, strv } = createHarness({
+      addResults: [0, 7],
+      failureAction: "NONE",
+    });
+    const retryProfile = profile({ id: "p_retry", shortcut: "<Super>r" });
+
+    assert.equal(
+      controller.registerProfile(retryProfile, 2, () => {}),
+      false
+    );
+    assert.equal(
+      controller.registerProfile(retryProfile, 2, () => {}),
+      true
+    );
+
+    assert.deepEqual(strv.get("profile-shortcut-2"), ["<Super>r"]);
+    assert.equal(registeredBindingNames.get("p_retry"), "profile-shortcut-2");
+  });
+
+  it("adds retry register actions for runtime profiles without recorded bindings", () => {
+    const registeredBindingNames = new Map([["p_bound", "profile-shortcut-0"]]);
+    const { controller } = createHarness({ registeredBindingNames });
+    const actions = controller.includeMissingRegistrationActions(
+      [{ type: "apply-window-update", profileId: "p_bound" }],
+      [profile({ id: "p_bound" }), profile({ id: "p_missing" })]
+    );
+
+    assert.deepEqual(actions, [
+      { type: "apply-window-update", profileId: "p_bound" },
+      { type: "register", profileId: "p_missing" },
+    ]);
+  });
+
+  it("clears unused profile shortcut slots while preserving registered active slots", () => {
+    const registeredBindingNames = new Map([
+      ["p_active", "profile-shortcut-1"],
+    ]);
+    const { controller, strv } = createHarness({ registeredBindingNames });
+
+    strv.set("profile-shortcut-0", ["<Super>stale0"]);
+    strv.set("profile-shortcut-1", ["<Super>active"]);
+    strv.set("profile-shortcut-2", ["<Super>stale2"]);
+
+    controller.sweepProfileShortcutSlots();
+
+    assert.deepEqual(strv.get("profile-shortcut-0"), []);
+    assert.deepEqual(strv.get("profile-shortcut-1"), ["<Super>active"]);
+    assert.deepEqual(strv.get("profile-shortcut-2"), []);
+  });
+
+  it("clears all derived profile shortcut slots on shutdown", () => {
+    const { controller, strv } = createHarness();
+
+    strv.set("profile-shortcut-0", ["<Super>a"]);
+    strv.set(`profile-shortcut-${MAX_PROFILE_COUNT - 1}`, ["<Super>z"]);
+
+    controller.clearProfileShortcutSlots();
+
+    for (let slot = 0; slot < MAX_PROFILE_COUNT; slot += 1) {
+      assert.deepEqual(strv.get(`profile-shortcut-${slot}`), []);
+    }
   });
 });

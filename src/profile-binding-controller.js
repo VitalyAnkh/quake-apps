@@ -1,0 +1,232 @@
+/*
+ * Quake Terminal for GNOME Shell 45+
+ * Copyright 2025 Diego Dario
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU Lesser General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU Lesser General Public License for more details.
+ *
+ * You should have received a copy of the GNU Lesser General Public License
+ * along with this program.  If not, see <http://www.gnu.org/licenses/>.
+ *
+ * If this extension breaks your desktop you get to keep all of the pieces...
+ */
+
+import { MAX_PROFILE_COUNT } from "./profile-store.js";
+
+/**
+ * @typedef {object} ProfileBindingControllerOptions
+ * @property {{ set_strv: (name: string, value: string[]) => void }} settings - GSettings-like storage.
+ * @property {{ addKeybinding: Function, removeKeybinding: Function }} windowManager - Shell window-manager facade.
+ * @property {unknown} bindingFlags - Keybinding flags passed to addKeybinding.
+ * @property {unknown} actionModes - Action modes passed to addKeybinding.
+ * @property {unknown} failureAction - Failure action returned by addKeybinding.
+ * @property {Map<string, string>} registeredBindingNames - Registered binding names keyed by profile id.
+ * @property {(message: string) => void} [warn] - Warning sink.
+ * @property {(message: string) => void} [notify] - User notification sink.
+ */
+
+/**
+ * Controls profile shortcut mirrors and keybinding registration bookkeeping.
+ */
+export class ProfileBindingController {
+  /**
+   * Creates a profile binding controller.
+   *
+   * @param {ProfileBindingControllerOptions} options - Controller dependencies.
+   */
+  constructor(options) {
+    this._settings = options.settings;
+    this._windowManager = options.windowManager;
+    this._bindingFlags = options.bindingFlags;
+    this._actionModes = options.actionModes;
+    this._failureAction = options.failureAction;
+    this._registeredBindingNames = options.registeredBindingNames;
+    this._warn = options.warn ?? (() => {});
+    this._notify = options.notify ?? (() => {});
+  }
+
+  /**
+   * Adds register actions for runtime profiles without an accepted binding.
+   *
+   * @param {object[]} actions - Diff actions.
+   * @param {object[]} profiles - Runtime-valid profiles in slot order.
+   * @returns {object[]} Actions with missing registration retries appended.
+   */
+  includeMissingRegistrationActions(actions, profiles) {
+    const scheduledRegistrationIds = new Set(
+      actions
+        .filter((action) => ["register", "rebind"].includes(action.type))
+        .map((action) => action.profileId)
+    );
+    const nextActions = [...actions];
+
+    for (const profile of profiles) {
+      if (
+        this._registeredBindingNames.has(profile.id) ||
+        scheduledRegistrationIds.has(profile.id)
+      ) {
+        continue;
+      }
+
+      nextActions.push({
+        type: "register",
+        profileId: profile.id,
+      });
+      scheduledRegistrationIds.add(profile.id);
+    }
+
+    return nextActions;
+  }
+
+  /**
+   * Registers a profile shortcut in the given slot.
+   *
+   * @param {object} profile - Runtime-valid profile.
+   * @param {number} slot - Profile shortcut slot.
+   * @param {Function} handler - Keybinding activation handler.
+   * @returns {boolean} Whether registration was accepted by the shell.
+   */
+  registerProfile(profile, slot, handler) {
+    const bindingName = this.bindingNameForSlot(slot);
+
+    this._settings.set_strv(bindingName, [profile.shortcut]);
+
+    let bindingAction = this._failureAction;
+
+    try {
+      bindingAction = this._windowManager.addKeybinding(
+        bindingName,
+        this._settings,
+        this._bindingFlags,
+        this._actionModes,
+        handler
+      );
+    } catch (error) {
+      this._handleRegistrationFailure(
+        bindingName,
+        profile,
+        `Unable to register Quake Terminal shortcut for profile ${profile.id}: ${error}`
+      );
+      return false;
+    }
+
+    if (this._isBindingActionFailure(bindingAction)) {
+      this._handleRegistrationFailure(
+        bindingName,
+        profile,
+        `Unable to register Quake Terminal shortcut for profile ${profile.id}: addKeybinding returned ${bindingAction}`
+      );
+      return false;
+    }
+
+    this._registeredBindingNames.set(profile.id, bindingName);
+    return true;
+  }
+
+  /**
+   * Unregisters a profile shortcut by profile id.
+   *
+   * @param {string} profileId - Runtime profile id.
+   * @returns {boolean} Whether a binding was removed.
+   */
+  unregisterProfile(profileId) {
+    const bindingName = this._registeredBindingNames.get(profileId);
+
+    if (!bindingName) {
+      return false;
+    }
+
+    this._windowManager.removeKeybinding(bindingName);
+    this._clearSlot(bindingName);
+    this._registeredBindingNames.delete(profileId);
+    return true;
+  }
+
+  /**
+   * Clears profile shortcut slots that are not currently registered.
+   *
+   * @returns {void}
+   */
+  sweepProfileShortcutSlots() {
+    const activeBindingNames = new Set(this._registeredBindingNames.values());
+
+    for (const bindingName of this._allProfileShortcutBindingNames()) {
+      if (!activeBindingNames.has(bindingName)) {
+        this._clearSlot(bindingName);
+      }
+    }
+  }
+
+  /**
+   * Clears every derived profile shortcut slot.
+   *
+   * @returns {void}
+   */
+  clearProfileShortcutSlots() {
+    for (const bindingName of this._allProfileShortcutBindingNames()) {
+      this._clearSlot(bindingName);
+    }
+  }
+
+  /**
+   * Returns a profile shortcut binding name for a slot.
+   *
+   * @param {number} slot - Profile shortcut slot.
+   * @returns {string} GSettings keybinding slot name.
+   */
+  bindingNameForSlot(slot) {
+    return `profile-shortcut-${slot}`;
+  }
+
+  /**
+   * Returns all derived profile shortcut binding names.
+   *
+   * @returns {string[]} Profile shortcut binding names.
+   */
+  _allProfileShortcutBindingNames() {
+    return Array.from({ length: MAX_PROFILE_COUNT }, (unusedValue, slot) =>
+      this.bindingNameForSlot(slot)
+    );
+  }
+
+  /**
+   * Handles a failed keybinding registration attempt.
+   *
+   * @param {string} bindingName - Binding name whose slot should be cleared.
+   * @param {object} profile - Profile whose binding failed.
+   * @param {string} warning - Warning message.
+   * @returns {void}
+   */
+  _handleRegistrationFailure(bindingName, profile, warning) {
+    this._clearSlot(bindingName);
+    this._warn(warning);
+    this._notify(`Unable to register shortcut for ${profile.appId}.`);
+  }
+
+  /**
+   * Checks whether a keybinding action means registration failed.
+   *
+   * @param {unknown} bindingAction - Action returned by addKeybinding.
+   * @returns {boolean} Whether keybinding registration failed.
+   */
+  _isBindingActionFailure(bindingAction) {
+    return bindingAction === this._failureAction || bindingAction === 0;
+  }
+
+  /**
+   * Clears one profile shortcut slot.
+   *
+   * @param {string} bindingName - GSettings keybinding slot name.
+   * @returns {void}
+   */
+  _clearSlot(bindingName) {
+    this._settings.set_strv(bindingName, []);
+  }
+}
