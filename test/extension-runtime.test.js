@@ -17,6 +17,7 @@ function profile(overrides = {}) {
 function createHarness(options = {}) {
   const strv = new Map();
   const removedBindings = [];
+  const removeErrors = new Map(options.removeErrors ?? []);
   const warnings = [];
   const notifications = [];
   const addResults = [...(options.addResults ?? [1])];
@@ -40,6 +41,10 @@ function createHarness(options = {}) {
     },
     removeKeybinding(name) {
       removedBindings.push(name);
+
+      if (removeErrors.has(name)) {
+        throw removeErrors.get(name);
+      }
     },
   };
   const controller = new ProfileBindingController({
@@ -183,6 +188,39 @@ describe("profile binding controller", () => {
       { type: "apply-window-update", profileId: "p_bound" },
       { type: "register", profileId: "p_missing" },
     ]);
+  });
+
+  it("continues cleanup when removeKeybinding throws during unregister", () => {
+    const registeredBindingNames = new Map([
+      ["p_bad", "profile-shortcut-0"],
+      ["p_ok", "profile-shortcut-1"],
+    ]);
+    const {
+      controller,
+      registeredBindingNames: bindings,
+      strv,
+      warnings,
+      removedBindings,
+    } = createHarness({
+      registeredBindingNames,
+      removeErrors: [["profile-shortcut-0", new Error("remove failed")]],
+    });
+
+    strv.set("profile-shortcut-0", ["<Super>b"]);
+    strv.set("profile-shortcut-1", ["<Super>o"]);
+
+    assert.equal(controller.unregisterProfile("p_bad"), false);
+    assert.equal(controller.unregisterProfile("p_ok"), true);
+
+    assert.deepEqual(removedBindings, [
+      "profile-shortcut-0",
+      "profile-shortcut-1",
+    ]);
+    assert.deepEqual(strv.get("profile-shortcut-0"), []);
+    assert.deepEqual(strv.get("profile-shortcut-1"), []);
+    assert.equal(bindings.has("p_bad"), false);
+    assert.equal(bindings.has("p_ok"), false);
+    assert.match(warnings[0], /remove failed/);
   });
 
   it("clears unused profile shortcut slots while preserving registered active slots", () => {

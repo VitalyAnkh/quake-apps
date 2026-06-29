@@ -68,41 +68,64 @@ export default class QuakeTerminalExtension extends Extension {
   }
 
   disable() {
-    if (this._registeredBindingNames) {
-      for (const profileId of [...this._registeredBindingNames.keys()]) {
-        this._unregisterProfile(profileId);
+    const cleanupStep = (description, callback) => {
+      try {
+        callback();
+      } catch (error) {
+        console.warn(
+          `Quake Terminal disable cleanup failed while ${description}: ${error}`
+        );
       }
-    }
+    };
 
-    if (this._bindingController) {
-      this._bindingController.clearProfileShortcutSlots();
-    }
-
-    if (this._quakeModesByProfileId) {
-      for (const quakeMode of this._quakeModesByProfileId.values()) {
-        quakeMode.destroy();
+    try {
+      if (this._registeredBindingNames) {
+        for (const profileId of [...this._registeredBindingNames.keys()]) {
+          cleanupStep(`unregistering profile ${profileId}`, () =>
+            this._unregisterProfile(profileId)
+          );
+        }
       }
-      this._quakeModesByProfileId.clear();
-    }
 
-    if (this._settings && this._profilesChangedId) {
-      this._settings.disconnect(this._profilesChangedId);
-    }
+      cleanupStep("clearing profile shortcut slots", () =>
+        this._bindingController?.clearProfileShortcutSlots()
+      );
 
-    if (this._patchCoordinator) {
-      this._patchCoordinator.uninstall();
-    }
+      if (this._quakeModesByProfileId) {
+        for (const [profileId, quakeMode] of [
+          ...this._quakeModesByProfileId.entries(),
+        ]) {
+          cleanupStep(`destroying profile ${profileId}`, () =>
+            quakeMode.destroy()
+          );
+        }
 
-    this._settings = null;
-    this._appSystem = null;
-    this._profiles = [];
-    this._profilesById = null;
-    this._quakeModesByProfileId = null;
-    this._registeredBindingNames = null;
-    this._profileSlots = null;
-    this._bindingController = null;
-    this._profilesChangedId = null;
-    this._patchCoordinator = null;
+        cleanupStep("clearing profile mode registry", () =>
+          this._quakeModesByProfileId?.clear()
+        );
+      }
+
+      cleanupStep("disconnecting profile settings", () => {
+        if (this._settings && this._profilesChangedId) {
+          this._settings.disconnect(this._profilesChangedId);
+        }
+      });
+
+      cleanupStep("uninstalling shell patch coordinator", () =>
+        this._patchCoordinator?.uninstall()
+      );
+    } finally {
+      this._settings = null;
+      this._appSystem = null;
+      this._profiles = [];
+      this._profilesById = null;
+      this._quakeModesByProfileId = null;
+      this._registeredBindingNames = null;
+      this._profileSlots = null;
+      this._bindingController = null;
+      this._profilesChangedId = null;
+      this._patchCoordinator = null;
+    }
   }
 
   /**

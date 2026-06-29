@@ -138,15 +138,33 @@ export class ProfileBindingController {
    */
   unregisterProfile(profileId) {
     const bindingName = this._registeredBindingNames.get(profileId);
+    let removed = true;
 
     if (!bindingName) {
       return false;
     }
 
-    this._windowManager.removeKeybinding(bindingName);
-    this._clearSlot(bindingName);
-    this._registeredBindingNames.delete(profileId);
-    return true;
+    try {
+      this._windowManager.removeKeybinding(bindingName);
+    } catch (error) {
+      removed = false;
+      this._warn(
+        `Unable to remove Quake Terminal shortcut for profile ${profileId}: ${error}`
+      );
+    } finally {
+      try {
+        this._clearSlot(bindingName);
+      } catch (error) {
+        removed = false;
+        this._warn(
+          `Unable to clear Quake Terminal shortcut slot ${bindingName}: ${error}`
+        );
+      } finally {
+        this._registeredBindingNames.delete(profileId);
+      }
+    }
+
+    return removed;
   }
 
   /**
