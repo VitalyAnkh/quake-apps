@@ -112,6 +112,7 @@ export const QuakeMode = class {
      *@type {Meta.Window}
      */
     this._terminalWindow = null;
+    this._registeredActor = null;
     this._isTaskbarConfigured = null;
   }
 
@@ -124,14 +125,17 @@ export const QuakeMode = class {
   updateProfile(profile) {
     this._profile = profile;
 
-    if (!this.terminalWindow) {
-      return;
-    }
-
-    const actor = this.actor;
+    const terminalWindow = this.terminalWindow;
+    const actor = terminalWindow
+      ? terminalWindow.get_compositor_private()
+      : this._registeredActor;
 
     if (actor) {
       this._registerActor(actor);
+    }
+
+    if (!terminalWindow) {
+      return;
     }
 
     this._fitTerminalToMainMonitor();
@@ -293,21 +297,26 @@ export const QuakeMode = class {
       return;
     }
 
+    if (this._registeredActor && this._registeredActor !== actor) {
+      this._unregisterRegisteredActor();
+    }
+
     this._patchCoordinator.registerActor(actor, this.windowConfig.animationTime);
+    this._registeredActor = actor;
   }
 
   /**
-   * Unregisters an actor from the shared shell patch coordinator.
+   * Unregisters the stored actor from the shared shell patch coordinator.
    *
-   * @param {object|null} actor - Window actor to unregister.
    * @returns {void}
    */
-  _unregisterActor(actor) {
-    if (!actor || !this._patchCoordinator) {
+  _unregisterRegisteredActor() {
+    if (!this._registeredActor || !this._patchCoordinator) {
       return;
     }
 
-    this._patchCoordinator.unregisterActor(actor);
+    this._patchCoordinator.unregisterActor(this._registeredActor);
+    this._registeredActor = null;
   }
 
   destroy() {
@@ -351,7 +360,7 @@ export const QuakeMode = class {
       this._wmMapSignalId = null;
     }
 
-    this._unregisterActor(actor);
+    this._unregisterRegisteredActor();
 
     this._terminal = null;
     this._terminalWindow = null;
@@ -712,6 +721,11 @@ export const QuakeMode = class {
 
   _configureSkipTaskbarProperty() {
     const terminalWindow = this.terminalWindow;
+
+    if (!terminalWindow) {
+      return;
+    }
+
     const shouldSkipTaskbar = this.windowConfig.skipTaskbar;
 
     Object.defineProperty(terminalWindow, "skip_taskbar", {
