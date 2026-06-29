@@ -155,9 +155,27 @@ export function normalizeProfile(profile) {
     appId: typeof source.appId === "string" ? source.appId : "",
     shortcut: typeof source.shortcut === "string" ? source.shortcut : "",
     launchArgs: typeof source.launchArgs === "string" ? source.launchArgs : "",
-    enabled: typeof source.enabled === "boolean" ? source.enabled : true,
+    enabled: normalizeProfileEnabled(source),
     window: normalizeWindowConfig(sourceWindow),
   };
+}
+
+/**
+ * Normalizes the profile enabled field for validation-aware loading.
+ *
+ * Missing enabled defaults to true for new or older profiles. Explicit stored
+ * values are preserved so validateProfiles can report invalid-enabled instead
+ * of silently enabling malformed profiles.
+ *
+ * @param {object} source - Profile record.
+ * @returns {unknown} Enabled value for later validation.
+ */
+function normalizeProfileEnabled(source) {
+  if (Object.prototype.hasOwnProperty.call(source, "enabled")) {
+    return source.enabled;
+  }
+
+  return true;
 }
 
 /**

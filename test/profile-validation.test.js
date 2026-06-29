@@ -446,6 +446,20 @@ describe("profile-validation", () => {
           shortcut: "<Super>g",
           window: [],
         },
+        {
+          id: "p_bad_enabled_yes",
+          appId: "bad-enabled-yes.desktop",
+          shortcut: "<Super>y",
+          enabled: "yes",
+          window: [],
+        },
+        {
+          id: "p_bad_enabled_false",
+          appId: "bad-enabled-false.desktop",
+          shortcut: "<Super>f",
+          enabled: "false",
+          window: [],
+        },
       ])
     );
     const result = validateProfiles(profiles);
@@ -459,8 +473,26 @@ describe("profile-validation", () => {
         "missing-shortcut",
         "missing-app",
         "missing-shortcut",
+        "invalid-enabled",
+        "invalid-enabled",
       ]
     );
+    assertErrorIncludes(result.errors[5], {
+      code: "invalid-enabled",
+      scope: "profile",
+      field: "enabled",
+      profileIndex: 3,
+      profileId: "p_bad_enabled_yes",
+      value: "yes",
+    });
+    assertErrorIncludes(result.errors[6], {
+      code: "invalid-enabled",
+      scope: "profile",
+      field: "enabled",
+      profileIndex: 4,
+      profileId: "p_bad_enabled_false",
+      value: "false",
+    });
     assert.deepEqual(getValidRuntimeProfiles(profiles), [profiles[2]]);
   });
 });

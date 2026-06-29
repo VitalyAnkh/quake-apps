@@ -52,6 +52,21 @@ describe("profile-store", () => {
     assert.deepEqual(profiles[0].window, DEFAULT_PROFILE_WINDOW);
   });
 
+  it("preserves boolean enabled values", () => {
+    const profiles = loadProfiles(
+      JSON.stringify([
+        {
+          id: "p_disabled",
+          appId: "org.example.App.desktop",
+          shortcut: "<Super>d",
+          enabled: false,
+        },
+      ])
+    );
+
+    assert.equal(profiles[0].enabled, false);
+  });
+
   it("preserves stable ids and known future fields during normalization", () => {
     const profiles = loadProfiles(
       JSON.stringify([
@@ -144,7 +159,7 @@ describe("profile-store", () => {
     );
   });
 
-  it("falls back to default boolean window fields for non-boolean values", () => {
+  it("preserves explicit invalid profile enabled values for validation", () => {
     const profiles = loadProfiles(
       JSON.stringify([
         {
@@ -159,7 +174,7 @@ describe("profile-store", () => {
       ])
     );
 
-    assert.equal(profiles[0].enabled, true);
+    assert.equal(profiles[0].enabled, "yes");
     assert.equal(profiles[0].window.autoHide, DEFAULT_PROFILE_WINDOW.autoHide);
     assert.equal(
       profiles[0].window.alwaysOnTop,
