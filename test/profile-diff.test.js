@@ -102,6 +102,129 @@ describe("profile-diff", () => {
     ]);
   });
 
+  it("treats reordered enabled profiles as two-phase slot migrations", () => {
+    const previousProfiles = [
+      profile({ id: "p_a", appId: "a.desktop", shortcut: "<Super>a" }),
+      profile({ id: "p_b", appId: "b.desktop", shortcut: "<Super>b" }),
+    ];
+    const nextProfiles = [previousProfiles[1], previousProfiles[0]];
+
+    assert.deepEqual(diffProfiles(previousProfiles, nextProfiles), [
+      action("unregister", "p_a"),
+      action("unregister", "p_b"),
+      action("register", "p_b"),
+      action("register", "p_a"),
+    ]);
+  });
+
+  it("unregisters shifted profiles before registering inserted profiles in next order", () => {
+    const previousProfiles = [
+      profile({ id: "p_b", appId: "b.desktop", shortcut: "<Super>b" }),
+    ];
+    const nextProfiles = [
+      profile({ id: "p_a", appId: "a.desktop", shortcut: "<Super>a" }),
+      previousProfiles[0],
+    ];
+
+    assert.deepEqual(diffProfiles(previousProfiles, nextProfiles), [
+      action("unregister", "p_b"),
+      action("register", "p_a"),
+      action("register", "p_b"),
+    ]);
+  });
+
+  it("removes deleted profiles before migrating shifted survivors", () => {
+    const previousProfiles = [
+      profile({ id: "p_a", appId: "a.desktop", shortcut: "<Super>a" }),
+      profile({ id: "p_b", appId: "b.desktop", shortcut: "<Super>b" }),
+    ];
+    const nextProfiles = [previousProfiles[1]];
+
+    assert.deepEqual(diffProfiles(previousProfiles, nextProfiles), [
+      action("unregister", "p_a"),
+      action("destroy", "p_a"),
+      action("unregister", "p_b"),
+      action("register", "p_b"),
+    ]);
+  });
+
+  it("keeps same-slot shortcut and app changes as rebind plus destroy", () => {
+    const previousProfile = profile({
+      id: "p_rebind_destroy",
+      shortcut: "<Super>a",
+      appId: "old.desktop",
+    });
+    const nextProfile = profile({
+      id: "p_rebind_destroy",
+      shortcut: "<Super>b",
+      appId: "new.desktop",
+    });
+
+    assert.deepEqual(diffProfiles([previousProfile], [nextProfile]), [
+      action("rebind", "p_rebind_destroy"),
+      action("destroy", "p_rebind_destroy"),
+    ]);
+  });
+
+  it("keeps same-slot shortcut and window changes as rebind plus window update", () => {
+    const previousProfile = profile({
+      id: "p_rebind_window",
+      shortcut: "<Super>a",
+      window: { verticalSize: 50 },
+    });
+    const nextProfile = profile({
+      id: "p_rebind_window",
+      shortcut: "<Super>b",
+      window: { verticalSize: 75 },
+    });
+
+    assert.deepEqual(diffProfiles([previousProfile], [nextProfile]), [
+      action("rebind", "p_rebind_window"),
+      action("apply-window-update", "p_rebind_window"),
+    ]);
+  });
+
+  it("uses destroy instead of window update when app and window settings both change", () => {
+    const previousProfile = profile({
+      id: "p_destroy_only",
+      appId: "old.desktop",
+      window: { verticalSize: 50 },
+    });
+    const nextProfile = profile({
+      id: "p_destroy_only",
+      appId: "new.desktop",
+      window: { verticalSize: 75 },
+    });
+
+    assert.deepEqual(diffProfiles([previousProfile], [nextProfile]), [
+      action("destroy", "p_destroy_only"),
+    ]);
+  });
+
+  it("treats window configs with different key order as equal", () => {
+    const previousProfile = profile({ id: "p_window_order" });
+    const nextProfile = {
+      ...previousProfile,
+      window: Object.fromEntries(
+        Object.entries(previousProfile.window).toReversed()
+      ),
+    };
+
+    assert.deepEqual(diffProfiles([previousProfile], [nextProfile]), []);
+  });
+
+  it("skips malformed profile entries when diffing", () => {
+    const nextProfile = profile({
+      id: "p_safe",
+      appId: "safe.desktop",
+      shortcut: "<Super>s",
+    });
+
+    assert.deepEqual(diffProfiles([null], [null, nextProfile]), [
+      action("register", "p_safe"),
+    ]);
+  });
+
   it("unregisters and destroys profiles that are disabled", () => {
     const previousProfile = profile({ id: "p_disable", enabled: true });
     const nextProfile = profile({ id: "p_disable", enabled: false });
@@ -179,9 +302,9 @@ describe("profile-diff", () => {
       action("unregister", "p_delete"),
       action("destroy", "p_delete"),
       action("rebind", "p_rebind"),
-      action("register", "p_enable"),
       action("register", "p_new_b"),
       action("register", "p_new_a"),
+      action("register", "p_enable"),
     ]);
   });
 });

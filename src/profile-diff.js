@@ -30,6 +30,9 @@
 
 /**
  * Creates orchestration actions for profile changes.
+ * Actions are emitted in deterministic phases:
+ * old binding release/removal in previous profile order, non-registering
+ * updates in previous profile order, then registrations in next profile order.
  *
  * @param {object[]} previousProfiles - Previously active profile candidates.
  * @param {object[]} nextProfiles - Next profile candidates.
@@ -40,38 +43,31 @@ export function diffProfiles(previousProfiles, nextProfiles) {
   const next = asProfileList(nextProfiles);
   const nextProfilesById = createProfileMap(next);
   const previousProfilesById = createProfileMap(previous);
+  const previousIndexesById = createProfileIndexMap(previous);
+  const nextIndexesById = createProfileIndexMap(next);
   const actions = [];
 
-  for (const previousProfile of previous) {
-    const nextProfile = nextProfilesById.get(previousProfile.id);
-
-    if (!nextProfile) {
-      appendProfileRemovalActions(actions, previousProfile);
-      continue;
-    }
-
-    if (!previousProfile.enabled && !nextProfile.enabled) {
-      continue;
-    }
-
-    if (previousProfile.enabled && !nextProfile.enabled) {
-      appendProfileRemovalActions(actions, previousProfile);
-      continue;
-    }
-
-    if (!previousProfile.enabled && nextProfile.enabled) {
-      actions.push(createAction("register", nextProfile.id));
-      continue;
-    }
-
-    appendEnabledProfileUpdateActions(actions, previousProfile, nextProfile);
-  }
-
-  for (const nextProfile of next) {
-    if (!previousProfilesById.has(nextProfile.id) && nextProfile.enabled) {
-      actions.push(createAction("register", nextProfile.id));
-    }
-  }
+  appendOldBindingReleaseActions(
+    actions,
+    previous,
+    nextProfilesById,
+    previousIndexesById,
+    nextIndexesById
+  );
+  appendProfileUpdateActions(
+    actions,
+    previous,
+    nextProfilesById,
+    previousIndexesById,
+    nextIndexesById
+  );
+  appendProfileRegistrationActions(
+    actions,
+    next,
+    previousProfilesById,
+    previousIndexesById,
+    nextIndexesById
+  );
 
   return actions;
 }
@@ -83,7 +79,17 @@ export function diffProfiles(previousProfiles, nextProfiles) {
  * @returns {object[]} Safe profile list.
  */
 function asProfileList(profiles) {
-  return Array.isArray(profiles) ? profiles : [];
+  return Array.isArray(profiles) ? profiles.filter(isProfileRecord) : [];
+}
+
+/**
+ * Checks whether a value can participate in profile diffing.
+ *
+ * @param {unknown} value - Candidate profile value.
+ * @returns {boolean} Whether value is a profile-like record.
+ */
+function isProfileRecord(value) {
+  return !!value && typeof value === "object" && !Array.isArray(value);
 }
 
 /**
@@ -97,6 +103,56 @@ function createProfileMap(profiles) {
 }
 
 /**
+ * Creates a lookup map keyed by profile id with profile list positions.
+ *
+ * @param {object[]} profiles - Profile list.
+ * @returns {Map<string, number>} Profile indexes keyed by id.
+ */
+function createProfileIndexMap(profiles) {
+  return new Map(profiles.map((profile, index) => [profile.id, index]));
+}
+
+/**
+ * Appends old keybinding release and removal actions in previous profile order.
+ *
+ * @param {ProfileDiffAction[]} actions - Mutable action list.
+ * @param {object[]} previousProfiles - Previous profile list.
+ * @param {Map<string, object>} nextProfilesById - Next profiles keyed by id.
+ * @param {Map<string, number>} previousIndexesById - Previous indexes by id.
+ * @param {Map<string, number>} nextIndexesById - Next indexes by id.
+ * @returns {void}
+ */
+function appendOldBindingReleaseActions(
+  actions,
+  previousProfiles,
+  nextProfilesById,
+  previousIndexesById,
+  nextIndexesById
+) {
+  for (const previousProfile of previousProfiles) {
+    const nextProfile = nextProfilesById.get(previousProfile.id);
+
+    if (!nextProfile) {
+      appendProfileRemovalActions(actions, previousProfile);
+      continue;
+    }
+
+    if (isEnabled(previousProfile) && !isEnabled(nextProfile)) {
+      appendProfileRemovalActions(actions, previousProfile);
+      continue;
+    }
+
+    if (
+      isEnabled(previousProfile) &&
+      isEnabled(nextProfile) &&
+      hasSlotMigrated(previousProfile.id, previousIndexesById, nextIndexesById)
+    ) {
+      actions.push(createAction("unregister", previousProfile.id));
+    }
+  }
+}
+
+/**
  * Appends actions for removing an enabled runtime profile.
  *
  * @param {ProfileDiffAction[]} actions - Mutable action list.
@@ -104,7 +160,7 @@ function createProfileMap(profiles) {
  * @returns {void}
  */
 function appendProfileRemovalActions(actions, profile) {
-  if (!profile.enabled) {
+  if (!isEnabled(profile)) {
     return;
   }
 
@@ -113,19 +169,60 @@ function appendProfileRemovalActions(actions, profile) {
 }
 
 /**
+ * Appends non-registering updates for retained enabled profiles.
+ *
+ * @param {ProfileDiffAction[]} actions - Mutable action list.
+ * @param {object[]} previousProfiles - Previous profile list.
+ * @param {Map<string, object>} nextProfilesById - Next profiles keyed by id.
+ * @param {Map<string, number>} previousIndexesById - Previous indexes by id.
+ * @param {Map<string, number>} nextIndexesById - Next indexes by id.
+ * @returns {void}
+ */
+function appendProfileUpdateActions(
+  actions,
+  previousProfiles,
+  nextProfilesById,
+  previousIndexesById,
+  nextIndexesById
+) {
+  for (const previousProfile of previousProfiles) {
+    const nextProfile = nextProfilesById.get(previousProfile.id);
+
+    if (
+      !nextProfile ||
+      !isEnabled(previousProfile) ||
+      !isEnabled(nextProfile)
+    ) {
+      continue;
+    }
+
+    appendEnabledProfileUpdateActions(actions, previousProfile, nextProfile, {
+      allowRebind: !hasSlotMigrated(
+        previousProfile.id,
+        previousIndexesById,
+        nextIndexesById
+      ),
+    });
+  }
+}
+
+/**
  * Appends update actions for profiles that remain enabled.
  *
  * @param {ProfileDiffAction[]} actions - Mutable action list.
  * @param {object} previousProfile - Previous enabled profile.
  * @param {object} nextProfile - Next enabled profile.
+ * @param {{ allowRebind: boolean }} options - Update behavior options.
  * @returns {void}
  */
 function appendEnabledProfileUpdateActions(
   actions,
   previousProfile,
-  nextProfile
+  nextProfile,
+  options
 ) {
-  const shouldRebind = previousProfile.shortcut !== nextProfile.shortcut;
+  const shouldRebind =
+    options.allowRebind && previousProfile.shortcut !== nextProfile.shortcut;
   const shouldDestroy =
     previousProfile.appId !== nextProfile.appId ||
     previousProfile.launchArgs !== nextProfile.launchArgs;
@@ -144,6 +241,62 @@ function appendEnabledProfileUpdateActions(
   if (shouldApplyWindowUpdate) {
     actions.push(createAction("apply-window-update", nextProfile.id));
   }
+}
+
+/**
+ * Appends all registrations in next profile order after old bindings are clear.
+ *
+ * @param {ProfileDiffAction[]} actions - Mutable action list.
+ * @param {object[]} nextProfiles - Next profile list.
+ * @param {Map<string, object>} previousProfilesById - Previous profiles keyed by id.
+ * @param {Map<string, number>} previousIndexesById - Previous indexes by id.
+ * @param {Map<string, number>} nextIndexesById - Next indexes by id.
+ * @returns {void}
+ */
+function appendProfileRegistrationActions(
+  actions,
+  nextProfiles,
+  previousProfilesById,
+  previousIndexesById,
+  nextIndexesById
+) {
+  for (const nextProfile of nextProfiles) {
+    if (!isEnabled(nextProfile)) {
+      continue;
+    }
+
+    const previousProfile = previousProfilesById.get(nextProfile.id);
+
+    if (
+      !previousProfile ||
+      !isEnabled(previousProfile) ||
+      hasSlotMigrated(nextProfile.id, previousIndexesById, nextIndexesById)
+    ) {
+      actions.push(createAction("register", nextProfile.id));
+    }
+  }
+}
+
+/**
+ * Checks whether a profile has an enabled runtime binding.
+ *
+ * @param {object} profile - Profile candidate.
+ * @returns {boolean} Whether profile is enabled.
+ */
+function isEnabled(profile) {
+  return profile.enabled === true;
+}
+
+/**
+ * Checks whether a retained profile moved to a different keybinding slot.
+ *
+ * @param {string} profileId - Retained profile id.
+ * @param {Map<string, number>} previousIndexesById - Previous indexes by id.
+ * @param {Map<string, number>} nextIndexesById - Next indexes by id.
+ * @returns {boolean} Whether the profile list index changed.
+ */
+function hasSlotMigrated(profileId, previousIndexesById, nextIndexesById) {
+  return previousIndexesById.get(profileId) !== nextIndexesById.get(profileId);
 }
 
 /**
