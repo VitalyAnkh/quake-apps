@@ -33,6 +33,12 @@ const UNIQUE_PROFILE_FIELDS = Object.freeze([
 ]);
 
 /**
+ * @typedef {object} SeenProfile
+ * @property {string | null} profileId - First profile id for a unique field value.
+ * @property {number} profileIndex - First profile index for a unique field value.
+ */
+
+/**
  * @typedef {object} ProfileValidationError
  * @property {string} code - Stable validation error code.
  * @property {"profile" | "profiles"} scope - Error target scope.
@@ -85,7 +91,19 @@ export function validateProfiles(profiles) {
   }
 
   for (const [profileIndex, profile] of profiles.entries()) {
-    validateRequiredProfileFields(profile, profileIndex, errors);
+    if (!isProfileRecord(profile)) {
+      errors.push(
+        createValidationError({
+          code: "invalid-profile",
+          scope: "profile",
+          profileIndex,
+          value: profile,
+        })
+      );
+      continue;
+    }
+
+    validateProfileShape(profile, profileIndex, errors);
     collectUniqueProfileFields(profile, profileIndex, seenFields, errors);
   }
 
@@ -113,17 +131,30 @@ export function getValidRuntimeProfiles(profiles) {
   const invalidProfileIds = collectInvalidProfileIds(result.errors);
 
   return profiles.filter(
-    (profile) => profile.enabled && !invalidProfileIds.has(profile.id)
+    (profile) => isRuntimeProfile(profile) && !invalidProfileIds.has(profile.id)
   );
 }
 
 /**
  * Creates per-field maps for duplicate tracking.
  *
- * @returns {Map<string, Map<string, string>>} Field names mapped to seen values.
+ * @returns {Map<string, Map<string, SeenProfile>>} Field names mapped to seen values.
  */
 function createSeenFieldMaps() {
   return new Map(UNIQUE_PROFILE_FIELDS.map(({ field }) => [field, new Map()]));
+}
+
+/**
+ * Validates the profile fields required by preferences and runtime use.
+ *
+ * @param {object} profile - Profile to validate.
+ * @param {number} profileIndex - Zero-based profile row index.
+ * @param {ProfileValidationError[]} errors - Mutable errors list.
+ * @returns {void}
+ */
+function validateProfileShape(profile, profileIndex, errors) {
+  validateRequiredProfileFields(profile, profileIndex, errors);
+  validateEnabledField(profile, profileIndex, errors);
 }
 
 /**
@@ -136,7 +167,23 @@ function createSeenFieldMaps() {
  */
 function validateRequiredProfileFields(profile, profileIndex, errors) {
   for (const { field, code } of REQUIRED_PROFILE_FIELDS) {
-    if (profile[field]) {
+    const value = profile[field];
+
+    if (isNonEmptyString(value)) {
+      continue;
+    }
+
+    if (typeof value !== "string" && value !== undefined) {
+      errors.push(
+        createValidationError({
+          code: "invalid-field-type",
+          scope: "profile",
+          field,
+          profileIndex,
+          profileId: getProfileDiagnosticId(profile),
+          value,
+        })
+      );
       continue;
     }
 
@@ -146,10 +193,35 @@ function validateRequiredProfileFields(profile, profileIndex, errors) {
         scope: "profile",
         field,
         profileIndex,
-        profileId: profile.id || "",
+        profileId: getProfileDiagnosticId(profile),
       })
     );
   }
+}
+
+/**
+ * Adds enabled-field type errors.
+ *
+ * @param {object} profile - Profile to validate.
+ * @param {number} profileIndex - Zero-based profile row index.
+ * @param {ProfileValidationError[]} errors - Mutable errors list.
+ * @returns {void}
+ */
+function validateEnabledField(profile, profileIndex, errors) {
+  if (profile.enabled === undefined || typeof profile.enabled === "boolean") {
+    return;
+  }
+
+  errors.push(
+    createValidationError({
+      code: "invalid-enabled",
+      scope: "profile",
+      field: "enabled",
+      profileIndex,
+      profileId: getProfileDiagnosticId(profile),
+      value: profile.enabled,
+    })
+  );
 }
 
 /**
@@ -157,7 +229,7 @@ function validateRequiredProfileFields(profile, profileIndex, errors) {
  *
  * @param {object} profile - Profile to inspect.
  * @param {number} profileIndex - Zero-based profile row index.
- * @param {Map<string, Map<string, object>>} seenFields - Seen values by field.
+ * @param {Map<string, Map<string, SeenProfile>>} seenFields - Seen values by field.
  * @param {ProfileValidationError[]} errors - Mutable errors list.
  * @returns {void}
  */
@@ -180,7 +252,7 @@ function collectUniqueProfileFields(profile, profileIndex, seenFields, errors) {
  * @param {object} profile - Profile to inspect.
  * @param {number} profileIndex - Zero-based profile row index.
  * @param {string} field - Field name.
- * @param {Map<string, object>} seen - Map from field value to first profile.
+ * @param {Map<string, SeenProfile>} seen - Map from field value to first profile.
  * @param {string} code - Error code for duplicates.
  * @param {ProfileValidationError[]} errors - Mutable errors list.
  * @returns {void}
@@ -188,13 +260,13 @@ function collectUniqueProfileFields(profile, profileIndex, seenFields, errors) {
 function collectUniqueField(profile, profileIndex, field, seen, code, errors) {
   const value = profile[field];
 
-  if (!value) {
+  if (!isNonEmptyString(value)) {
     return;
   }
 
   if (!seen.has(value)) {
     seen.set(value, {
-      profileId: profile.id,
+      profileId: getProfileDiagnosticId(profile),
       profileIndex,
     });
     return;
@@ -208,7 +280,7 @@ function collectUniqueField(profile, profileIndex, field, seen, code, errors) {
       scope: "profiles",
       field,
       profileIndex,
-      profileId: profile.id,
+      profileId: getProfileDiagnosticId(profile),
       otherProfileIndex: otherProfile.profileIndex,
       otherProfileId: otherProfile.profileId,
       value,
@@ -257,6 +329,58 @@ function addProfileId(profileIds, profileId) {
   if (typeof profileId === "string") {
     profileIds.add(profileId);
   }
+}
+
+/**
+ * Checks whether a value can be inspected as a profile object.
+ *
+ * @param {unknown} profile - Candidate profile.
+ * @returns {profile is object} Whether the candidate is a profile record.
+ */
+function isProfileRecord(profile) {
+  return (
+    typeof profile === "object" && profile !== null && !Array.isArray(profile)
+  );
+}
+
+/**
+ * Checks whether a value is a non-empty string.
+ *
+ * @param {unknown} value - Candidate value.
+ * @returns {value is string} Whether value is a non-empty string.
+ */
+function isNonEmptyString(value) {
+  return typeof value === "string" && value.length > 0;
+}
+
+/**
+ * Checks whether a profile is safe for runtime registration.
+ *
+ * @param {unknown} profile - Candidate profile.
+ * @returns {boolean} Whether the profile is runtime-safe.
+ */
+function isRuntimeProfile(profile) {
+  return (
+    isProfileRecord(profile) &&
+    profile.enabled === true &&
+    isNonEmptyString(profile.id) &&
+    isNonEmptyString(profile.appId) &&
+    isNonEmptyString(profile.shortcut)
+  );
+}
+
+/**
+ * Returns the profile id when it is safe for diagnostics.
+ *
+ * @param {object} profile - Profile to inspect.
+ * @returns {string | null} Diagnostic profile id.
+ */
+function getProfileDiagnosticId(profile) {
+  if (typeof profile.id === "string") {
+    return profile.id;
+  }
+
+  return null;
 }
 
 /**

@@ -12,7 +12,22 @@ import {
   validateProfiles,
 } from "../src/profile-validation.js";
 
+const VALIDATION_ERROR_KEYS = Object.freeze([
+  "code",
+  "scope",
+  "field",
+  "profileIndex",
+  "profileId",
+  "otherProfileIndex",
+  "otherProfileId",
+  "value",
+  "limit",
+  "count",
+]);
+
 function assertErrorIncludes(error, expected) {
+  assert.deepEqual(Object.keys(error), VALIDATION_ERROR_KEYS);
+
   const actual = Object.fromEntries(
     Object.keys(expected).map((key) => [key, error[key]])
   );
@@ -40,6 +55,33 @@ describe("profile-validation", () => {
         count: null,
       });
     }
+  });
+
+  it("reports malformed profile entries without throwing", () => {
+    const validProfile = createDefaultProfile({
+      id: "p_valid",
+      appId: "valid.desktop",
+      shortcut: "<Super>v",
+    });
+    const result = validateProfiles([null, validProfile]);
+
+    assert.equal(result.valid, false);
+    assert.equal(result.errors.length, 1);
+    assertErrorIncludes(result.errors[0], {
+      code: "invalid-profile",
+      scope: "profile",
+      field: null,
+      profileIndex: 0,
+      profileId: null,
+      value: null,
+    });
+    assert.deepEqual(getValidRuntimeProfiles([null]), []);
+    assert.deepEqual(
+      getValidRuntimeProfiles([null, validProfile]).map(
+        (profile) => profile.id
+      ),
+      ["p_valid"]
+    );
   });
 
   it("reports missing app and shortcut", () => {
@@ -72,6 +114,101 @@ describe("profile-validation", () => {
       profileId: "p_missing",
       value: null,
     });
+  });
+
+  it("rejects non-string required fields and excludes them at runtime", () => {
+    const profiles = [
+      {
+        id: 1,
+        appId: "a.desktop",
+        shortcut: "<Super>a",
+        enabled: true,
+      },
+      {
+        id: "p_bad_app",
+        appId: 42,
+        shortcut: "<Super>b",
+        enabled: true,
+      },
+      {
+        id: "p_bad_shortcut",
+        appId: "shortcut.desktop",
+        shortcut: 9,
+        enabled: true,
+      },
+      createDefaultProfile({
+        id: "p_valid",
+        appId: "valid.desktop",
+        shortcut: "<Super>v",
+      }),
+    ];
+    const result = validateProfiles(profiles);
+
+    assert.equal(result.valid, false);
+    assert.deepEqual(
+      result.errors.map((error) => error.code),
+      ["invalid-field-type", "invalid-field-type", "invalid-field-type"]
+    );
+    assertErrorIncludes(result.errors[0], {
+      code: "invalid-field-type",
+      scope: "profile",
+      field: "id",
+      profileIndex: 0,
+      profileId: null,
+      value: 1,
+    });
+    assertErrorIncludes(result.errors[1], {
+      code: "invalid-field-type",
+      scope: "profile",
+      field: "appId",
+      profileIndex: 1,
+      profileId: "p_bad_app",
+      value: 42,
+    });
+    assertErrorIncludes(result.errors[2], {
+      code: "invalid-field-type",
+      scope: "profile",
+      field: "shortcut",
+      profileIndex: 2,
+      profileId: "p_bad_shortcut",
+      value: 9,
+    });
+    assert.deepEqual(
+      getValidRuntimeProfiles(profiles).map((profile) => profile.id),
+      ["p_valid"]
+    );
+  });
+
+  it("rejects non-boolean enabled and does not treat truthy values as enabled", () => {
+    const profiles = [
+      {
+        id: "p_truthy_enabled",
+        appId: "truthy.desktop",
+        shortcut: "<Super>y",
+        enabled: "yes",
+      },
+      createDefaultProfile({
+        id: "p_valid",
+        appId: "valid.desktop",
+        shortcut: "<Super>v",
+      }),
+    ];
+    const result = validateProfiles(profiles);
+
+    assert.equal(result.valid, false);
+    assert.equal(result.errors.length, 1);
+    assertErrorIncludes(result.errors[0], {
+      code: "invalid-enabled",
+      scope: "profile",
+      field: "enabled",
+      profileIndex: 0,
+      profileId: "p_truthy_enabled",
+      value: "yes",
+    });
+    assert.deepEqual(
+      getValidRuntimeProfiles(profiles).map((profile) => profile.id),
+      ["p_valid"]
+    );
   });
 
   it("rejects duplicate profile ids", () => {
