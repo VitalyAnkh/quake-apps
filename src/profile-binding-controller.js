@@ -29,6 +29,7 @@ import { MAX_PROFILE_COUNT } from "./profile-store.js";
  * @property {unknown} failureAction - Failure action returned by addKeybinding.
  * @property {Map<string, string>} registeredBindingNames - Registered binding names keyed by profile id.
  * @property {Set<string>} [pendingRemovalProfileIds] - Profile ids whose shell binding removal must be retried.
+ * @property {Set<string>} [pendingRemovalBindingNames] - Binding names whose shell binding removal must be retried.
  * @property {(message: string) => void} [warn] - Warning sink.
  * @property {(message: string) => void} [notify] - User notification sink.
  */
@@ -51,6 +52,9 @@ export class ProfileBindingController {
     this._registeredBindingNames = options.registeredBindingNames;
     this._pendingRemovalProfileIds =
       options.pendingRemovalProfileIds ?? new Set();
+    this._pendingRemovalBindingNames =
+      options.pendingRemovalBindingNames ??
+      this._derivePendingRemovalBindingNames();
     this._warn = options.warn ?? (() => {});
     this._notify = options.notify ?? (() => {});
   }
@@ -126,6 +130,13 @@ export class ProfileBindingController {
   registerProfile(profile, slot, handler) {
     const bindingName = this.bindingNameForSlot(slot);
 
+    if (this._pendingRemovalBindingNames.has(bindingName)) {
+      this._warn(
+        `Skipping Quake Terminal shortcut registration for profile ${profile.id}: binding ${bindingName} is pending removal`
+      );
+      return false;
+    }
+
     if (this._pendingRemovalProfileIds.has(profile.id)) {
       this._warn(
         `Skipping Quake Terminal shortcut registration for profile ${profile.id}: old binding is pending removal`
@@ -188,6 +199,7 @@ export class ProfileBindingController {
     } catch (error) {
       removed = false;
       this._pendingRemovalProfileIds.add(profileId);
+      this._pendingRemovalBindingNames.add(bindingName);
       this._warn(
         `Unable to remove Quake Terminal shortcut for profile ${profileId}: ${error}`
       );
@@ -198,6 +210,7 @@ export class ProfileBindingController {
     if (removed) {
       this._registeredBindingNames.delete(profileId);
       this._pendingRemovalProfileIds.delete(profileId);
+      this._pendingRemovalBindingNames.delete(bindingName);
     }
 
     return removed;
@@ -211,7 +224,11 @@ export class ProfileBindingController {
   sweepProfileShortcutSlots() {
     const activeBindingNames = new Set(
       [...this._registeredBindingNames]
-        .filter(([profileId]) => !this._pendingRemovalProfileIds.has(profileId))
+        .filter(
+          ([profileId, bindingName]) =>
+            !this._pendingRemovalProfileIds.has(profileId) &&
+            !this._pendingRemovalBindingNames.has(bindingName)
+        )
         .map(([, bindingName]) => bindingName)
     );
 
@@ -251,6 +268,19 @@ export class ProfileBindingController {
   _allProfileShortcutBindingNames() {
     return Array.from({ length: MAX_PROFILE_COUNT }, (unusedValue, slot) =>
       this.bindingNameForSlot(slot)
+    );
+  }
+
+  /**
+   * Derives binding names for caller-provided pending profile ids.
+   *
+   * @returns {Set<string>} Binding names pending shell removal.
+   */
+  _derivePendingRemovalBindingNames() {
+    return new Set(
+      [...this._pendingRemovalProfileIds]
+        .map((profileId) => this._registeredBindingNames.get(profileId))
+        .filter((bindingName) => bindingName)
     );
   }
 

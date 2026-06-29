@@ -75,6 +75,7 @@ function createHarness(options = {}) {
     failureAction: options.failureAction ?? "NONE",
     registeredBindingNames,
     pendingRemovalProfileIds: options.pendingRemovalProfileIds,
+    pendingRemovalBindingNames: options.pendingRemovalBindingNames,
     warn: (message) => warnings.push(message),
     notify: (message) => notifications.push(message),
   });
@@ -362,6 +363,52 @@ describe("profile binding controller", () => {
       warnings.some((message) => /pending removal/.test(message)),
       true
     );
+  });
+
+  it("does not register a replacement profile into a pending-removal binding slot", () => {
+    const registeredBindingNames = new Map([
+      ["p_old", "profile-shortcut-0"],
+    ]);
+    const removeErrors = new Map([
+      ["profile-shortcut-0", new Error("remove failed")],
+    ]);
+    const {
+      addCalls,
+      controller,
+      registeredBindingNames: bindings,
+      warnings,
+    } = createHarness({ registeredBindingNames, removeErrors });
+
+    assert.equal(controller.unregisterProfile("p_old"), false);
+
+    const blockedResult = controller.registerProfile(
+      profile({ id: "p_replacement", shortcut: "<Super>r" }),
+      0,
+      () => {}
+    );
+
+    assert.equal(blockedResult, false);
+    assert.equal(addCalls.length, 0);
+    assert.equal(bindings.has("p_replacement"), false);
+    assert.equal(bindings.get("p_old"), "profile-shortcut-0");
+    assert.equal(
+      warnings.some((message) => /profile-shortcut-0/.test(message)),
+      true
+    );
+
+    removeErrors.delete("profile-shortcut-0");
+    assert.equal(controller.unregisterProfile("p_old"), true);
+
+    const retryResult = controller.registerProfile(
+      profile({ id: "p_replacement", shortcut: "<Super>r" }),
+      0,
+      () => {}
+    );
+
+    assert.equal(retryResult, true);
+    assert.equal(addCalls.length, 1);
+    assert.equal(bindings.has("p_old"), false);
+    assert.equal(bindings.get("p_replacement"), "profile-shortcut-0");
   });
 
   it("clears unused profile shortcut slots while preserving registered active slots", () => {
