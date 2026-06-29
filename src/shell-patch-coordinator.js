@@ -46,12 +46,19 @@ export class ShellPatchCoordinator {
       return;
     }
 
-    this._originalShouldAnimateActor = Main.wm._shouldAnimateActor;
+    const originalShouldAnimateActor = Main.wm._shouldAnimateActor;
+
+    this._originalShouldAnimateActor = originalShouldAnimateActor;
 
     const coordinator = this;
 
     Main.wm._shouldAnimateActor = function (actor, types) {
-      return coordinator._shouldAnimateActor(this, actor, types);
+      return coordinator._shouldAnimateActor(
+        originalShouldAnimateActor,
+        this,
+        actor,
+        types
+      );
     };
     this._installedShouldAnimateActor = Main.wm._shouldAnimateActor;
     this._installed = true;
@@ -108,12 +115,18 @@ export class ShellPatchCoordinator {
   /**
    * Determines whether the shell should animate an actor.
    *
+   * @param {Function|null|undefined} originalShouldAnimateActor - Original shell animation predicate.
    * @param {object} shellWindowManager - Original shell window manager `this` value.
    * @param {object} actor - Candidate window actor.
    * @param {unknown} types - Shell animation type flags.
    * @returns {boolean} Whether the actor should be animated.
    */
-  _shouldAnimateActor(shellWindowManager, actor, types) {
+  _shouldAnimateActor(
+    originalShouldAnimateActor,
+    shellWindowManager,
+    actor,
+    types
+  ) {
     if (
       this._shouldUseManagedCloseAnimation(actor) &&
       typeof actor.ease === "function"
@@ -122,6 +135,7 @@ export class ShellPatchCoordinator {
     }
 
     return this._callOriginalShouldAnimateActor(
+      originalShouldAnimateActor,
       shellWindowManager,
       actor,
       types
@@ -143,21 +157,23 @@ export class ShellPatchCoordinator {
   /**
    * Delegates to the original shell animation predicate when available.
    *
+   * @param {Function|null|undefined} originalShouldAnimateActor - Original shell animation predicate.
    * @param {object} shellWindowManager - Original shell window manager `this` value.
    * @param {object} actor - Candidate window actor.
    * @param {unknown} types - Shell animation type flags.
    * @returns {boolean} Original predicate result, or false if unavailable.
    */
-  _callOriginalShouldAnimateActor(shellWindowManager, actor, types) {
-    if (typeof this._originalShouldAnimateActor !== "function") {
+  _callOriginalShouldAnimateActor(
+    originalShouldAnimateActor,
+    shellWindowManager,
+    actor,
+    types
+  ) {
+    if (typeof originalShouldAnimateActor !== "function") {
       return false;
     }
 
-    return this._originalShouldAnimateActor.call(
-      shellWindowManager,
-      actor,
-      types
-    );
+    return originalShouldAnimateActor.call(shellWindowManager, actor, types);
   }
 
   /**
