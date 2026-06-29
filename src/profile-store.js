@@ -1,3 +1,23 @@
+/*
+ * Quake Terminal for GNOME Shell 45+
+ * Copyright 2025 Diego Dario
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU Lesser General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU Lesser General Public License for more details.
+ *
+ * You should have received a copy of the GNU Lesser General Public License
+ * along with this program.  If not, see <http://www.gnu.org/licenses/>.
+ *
+ * If this extension breaks your desktop you get to keep all of the pieces...
+ */
+
 export const MAX_PROFILE_COUNT = 20;
 
 export const MONITOR_MODES = Object.freeze([
@@ -48,17 +68,19 @@ export function createProfileId(now = Date.now, random = Math.random) {
 /**
  * Creates a normalized profile from overrides.
  *
- * @param {object} [overrides] - Profile field overrides.
+ * @param {object|null} [overrides] - Profile field overrides.
  * @returns {object} Normalized profile.
  */
 export function createDefaultProfile(overrides = {}) {
+    const source = overrides && typeof overrides === 'object' ? overrides : {};
+
     return normalizeProfile({
         ...DEFAULT_PROFILE,
         id: createProfileId(),
-        ...overrides,
+        ...source,
         window: {
             ...DEFAULT_PROFILE_WINDOW,
-            ...(overrides.window || {}),
+            ...(source.window || {}),
         },
     });
 }
@@ -99,8 +121,7 @@ export function loadProfiles(rawJson, options = {}) {
  * @returns {string} Formatted JSON string.
  */
 export function serializeProfiles(profiles) {
-    return JSON.stringify(profiles.map(profile => normalizeProfile(profile)), null, 4)
-        .replace(/\n {8}(?=")/gu, '\n    ');
+    return JSON.stringify(profiles.map(profile => normalizeProfile(profile)), null, 4);
 }
 
 /**
