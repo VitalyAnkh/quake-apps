@@ -255,6 +255,22 @@ export class ProfileBindingController {
   }
 
   /**
+   * Removes and clears every derived profile shortcut binding.
+   *
+   * This is intended for extension enable before the current runtime registers
+   * new bindings, so stale Shell handlers from earlier failed cleanup attempts
+   * do not block fresh registration.
+   *
+   * @returns {void}
+   */
+  resetProfileShortcutBindings() {
+    for (const bindingName of this._allProfileShortcutBindingNames()) {
+      this._safeRemoveBinding(bindingName);
+      this._safeClearSlot(bindingName);
+    }
+  }
+
+  /**
    * Returns a profile shortcut binding name for a slot.
    *
    * @param {number} slot - Profile shortcut slot.
@@ -359,6 +375,24 @@ export class ProfileBindingController {
     } catch (error) {
       this._warn(
         `Unable to clear Quake Terminal shortcut slot ${bindingName}: ${error}`
+      );
+      return false;
+    }
+  }
+
+  /**
+   * Removes one shell keybinding without aborting the caller.
+   *
+   * @param {string} bindingName - Shell keybinding name.
+   * @returns {boolean} Whether removal completed without throwing.
+   */
+  _safeRemoveBinding(bindingName) {
+    try {
+      this._windowManager.removeKeybinding(bindingName);
+      return true;
+    } catch (error) {
+      this._warn(
+        `Unable to remove Quake Terminal shortcut binding ${bindingName}: ${error}`
       );
       return false;
     }

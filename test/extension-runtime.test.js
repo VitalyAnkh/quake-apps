@@ -563,4 +563,46 @@ describe("profile binding controller", () => {
       assert.deepEqual(strv.get(`profile-shortcut-${slot}`), []);
     }
   });
+
+  it("removes and clears all derived profile shortcuts for a fresh enable reset", () => {
+    const { controller, removedBindings, setCalls, strv } = createHarness();
+
+    strv.set("profile-shortcut-0", ["<Super>a"]);
+    strv.set(`profile-shortcut-${MAX_PROFILE_COUNT - 1}`, ["<Super>z"]);
+
+    controller.resetProfileShortcutBindings();
+
+    assert.equal(removedBindings.length, MAX_PROFILE_COUNT);
+    assert.equal(removedBindings[0], "profile-shortcut-0");
+    assert.equal(
+      removedBindings[MAX_PROFILE_COUNT - 1],
+      `profile-shortcut-${MAX_PROFILE_COUNT - 1}`
+    );
+    assert.equal(setCalls.length, MAX_PROFILE_COUNT);
+
+    for (let slot = 0; slot < MAX_PROFILE_COUNT; slot += 1) {
+      assert.deepEqual(strv.get(`profile-shortcut-${slot}`), []);
+    }
+  });
+
+  it("continues fresh enable reset when a removeKeybinding slot throws", () => {
+    const { controller, removedBindings, strv, warnings } = createHarness({
+      removeErrors: [["profile-shortcut-0", new Error("remove failed")]],
+    });
+
+    strv.set("profile-shortcut-1", ["<Super>b"]);
+
+    controller.resetProfileShortcutBindings();
+
+    assert.equal(removedBindings.length, MAX_PROFILE_COUNT);
+    assert.deepEqual(strv.get("profile-shortcut-1"), []);
+    assert.equal(
+      warnings.some((message) => /profile-shortcut-0/.test(message)),
+      true
+    );
+    assert.equal(
+      warnings.some((message) => /remove failed/.test(message)),
+      true
+    );
+  });
 });

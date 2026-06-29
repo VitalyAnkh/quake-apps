@@ -70,6 +70,7 @@ export default class QuakeTerminalExtension extends Extension {
     this._profilesChangedId = this._settings.connect("changed::profiles", () =>
       this._reloadProfiles()
     );
+    this._bindingController.resetProfileShortcutBindings();
     this._reloadProfiles();
   }
 
