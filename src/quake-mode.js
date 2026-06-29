@@ -5,6 +5,7 @@ import Shell from "gi://Shell";
 import Meta from "gi://Meta";
 import { PACKAGE_VERSION } from "resource:///org/gnome/shell/misc/config.js";
 import * as Main from "resource:///org/gnome/shell/ui/main.js";
+import { buildLaunchCommand } from "./launch-command.js";
 
 const SHELL_VERSION = Number.parseInt(PACKAGE_VERSION.split(".")[0]);
 
@@ -76,17 +77,13 @@ export const QuakeMode = class {
   };
 
   /**
-   * The default timeout (in seconds) for force-moving from CREATED_ACTOR to
-   * RUNNING. This guards against the window/actor appearing but a subsequent
-   * GNOME signal never firing, leaving _internalState stuck and all further
-   * shortcut presses silently dropped.
-  /**
    * Creates a new QuakeMode instance.
    *
    * @param {Shell.App} terminal - The terminal application instance.
-   * @param {Gio.Settings} settings - The Gio.Settings object for configuration.
+   * @param {object} profile - Normalized profile configuration.
+   * @param {import("./shell-patch-coordinator.js").ShellPatchCoordinator} patchCoordinator - Shared shell patch coordinator.
    */
-  constructor(terminal, settings) {
+  constructor(terminal, profile, patchCoordinator) {
     _log(
       `*** QuakeTerminal@constructor - IsWayland = ${SHELL_VERSION >= 50 || Meta.is_wayland_compositor()} ***`
     );
@@ -98,7 +95,9 @@ export const QuakeMode = class {
      *@type {Shell.App}
      */
     this._terminal = terminal;
-    this._settings = settings;
+    this._profile = profile;
+    this._patchCoordinator = patchCoordinator;
+    this._actorName = `quake-terminal-${profile.id}`;
     this._internalState = QuakeMode.LIFECYCLE.READY;
 
     this._sourceTimeoutLoopId = null;
@@ -114,51 +113,34 @@ export const QuakeMode = class {
      */
     this._terminalWindow = null;
     this._isTaskbarConfigured = null;
+  }
 
-    /** We will monkey-patch this method. Let's store the original one. */
-    // @ts-ignore
-    this._original_shouldAnimateActor = Main.wm._shouldAnimateActor;
+  /**
+   * Updates this instance with the latest normalized profile config.
+   *
+   * @param {object} profile - Updated normalized profile configuration.
+   * @returns {void}
+   */
+  updateProfile(profile) {
+    this._profile = profile;
 
-    // Enhance the close animation behavior when exiting
-    this._configureActorCloseAnimation();
+    if (!this.terminalWindow) {
+      return;
+    }
 
-    /**
-     * Stores the IDs of settings signal handlers.
-     *
-     * @type {number[]}
-     */
-    this._settingsWatchingListIds = [];
+    const actor = this.actor;
 
-    ["vertical-size", "horizontal-size", "horizontal-alignment"].forEach(
-      (prefAdjustment) => {
-        const settingsId = settings.connect(
-          `changed::${prefAdjustment}`,
-          () => {
-            this._fitTerminalToMainMonitor();
-          }
-        );
+    if (actor) {
+      this._registerActor(actor);
+    }
 
-        this._settingsWatchingListIds.push(settingsId);
-      }
-    );
+    this._fitTerminalToMainMonitor();
+    this._handleAlwaysOnTop();
+    this._configureSkipTaskbarProperty();
+  }
 
-    const alwaysOnTopSettingsId = settings.connect(
-      "changed::always-on-top",
-      () => {
-        this._handleAlwaysOnTop();
-      }
-    );
-
-    this._settingsWatchingListIds.push(alwaysOnTopSettingsId);
-
-    const skipTaskbarSettingsId = settings.connect(
-      "changed::skip-taskbar",
-      () => {
-        this._configureSkipTaskbarProperty();
-      }
-    );
-
-    this._settingsWatchingListIds.push(skipTaskbarSettingsId);
+  get windowConfig() {
+    return this._profile.window;
   }
 
   get terminalWindow() {
@@ -176,14 +158,14 @@ export const QuakeMode = class {
       _log(
         `*** QuakeTerminal@terminalWindow - There's no WindowActor, finding one ... ***`
       );
-      let ourWindow = this._terminal.get_windows().find((w) => {
+      const ourWindow = this._terminal.get_windows().find((w) => {
         /**
          * The window actor for this terminal window.
          *
          * @type {Meta.WindowActor & { ease: Function }}
          */
         const actor = w.get_compositor_private();
-        return actor.get_name() === "quake-terminal" && w.is_alive;
+        return actor && actor.get_name() === this._actorName && w.is_alive;
       });
 
       if (!ourWindow) {
@@ -191,6 +173,8 @@ export const QuakeMode = class {
       }
 
       this._terminalWindow = ourWindow;
+      this._registerActor(this._terminalWindow.get_compositor_private());
+
       if (!this._terminalWindowUnmanagedId) {
         this._terminalWindowUnmanagedId = this._terminalWindow.connect(
           "unmanaged",
@@ -243,27 +227,24 @@ export const QuakeMode = class {
   }
 
   get monitorDisplayScreenIndex() {
-    if (this._settings.get_boolean("render-on-leftmost-monitor")) {
-      return this._getMonitorIndexByPosition("leftmost");
+    switch (this.windowConfig.monitorMode) {
+      case "leftmost":
+        return this._getMonitorIndexByPosition("leftmost");
+
+      case "center":
+        return this._getMonitorIndexByPosition("center");
+
+      case "rightmost":
+        return this._getMonitorIndexByPosition("rightmost");
+
+      case "current":
+        return Shell.Global.get().display.get_current_monitor();
+
+      case "primary":
+        return Shell.Global.get().display.get_primary_monitor();
     }
 
-    if (this._settings.get_boolean("render-on-center-monitor")) {
-      return this._getMonitorIndexByPosition("center");
-    }
-
-    if (this._settings.get_boolean("render-on-rightmost-monitor")) {
-      return this._getMonitorIndexByPosition("rightmost");
-    }
-
-    if (this._settings.get_boolean("render-on-current-monitor")) {
-      return Shell.Global.get().display.get_current_monitor();
-    }
-
-    if (this._settings.get_boolean("render-on-primary-monitor")) {
-      return Shell.Global.get().display.get_primary_monitor();
-    }
-
-    const userSelectionDisplayIndex = this._settings.get_int("monitor-screen");
+    const userSelectionDisplayIndex = this.windowConfig.monitorScreen;
     const availableDisplaysIndexes =
       Shell.Global.get().display.get_n_monitors() - 1;
 
@@ -301,8 +282,40 @@ export const QuakeMode = class {
     return Shell.Global.get().display.get_primary_monitor();
   }
 
+  /**
+   * Registers the current actor with the shared shell patch coordinator.
+   *
+   * @param {object|null} actor - Window actor to register.
+   * @returns {void}
+   */
+  _registerActor(actor) {
+    if (!actor || !this._patchCoordinator) {
+      return;
+    }
+
+    this._patchCoordinator.registerActor(actor, this.windowConfig.animationTime);
+  }
+
+  /**
+   * Unregisters an actor from the shared shell patch coordinator.
+   *
+   * @param {object|null} actor - Window actor to unregister.
+   * @returns {void}
+   */
+  _unregisterActor(actor) {
+    if (!actor || !this._patchCoordinator) {
+      return;
+    }
+
+    this._patchCoordinator.unregisterActor(actor);
+  }
+
   destroy() {
     _log(`*** QuakeTerminal@destroy - Starting destroy action ***`);
+    const actor = this._terminalWindow
+      ? this._terminalWindow.get_compositor_private()
+      : null;
+
     if (this._sourceTimeoutLoopId) {
       GLib.Source.remove(this._sourceTimeoutLoopId);
       this._sourceTimeoutLoopId = null;
@@ -313,14 +326,8 @@ export const QuakeMode = class {
       this._stageViewFallbackTimeoutId = null;
     }
 
-    if (this._settingsWatchingListIds.length && this._settings) {
-      this._settingsWatchingListIds.forEach((id) => {
-        this._settings.disconnect(id);
-      });
-    }
-
-    if (this.actor && this._actorStageViewChangedId) {
-      this.actor.disconnect(this._actorStageViewChangedId);
+    if (actor && this._actorStageViewChangedId) {
+      actor.disconnect(this._actorStageViewChangedId);
       this._actorStageViewChangedId = null;
     }
 
@@ -344,13 +351,12 @@ export const QuakeMode = class {
       this._wmMapSignalId = null;
     }
 
-    this._settingsWatchingListIds = [];
+    this._unregisterActor(actor);
+
     this._terminal = null;
     this._terminalWindow = null;
     this._internalState = QuakeMode.LIFECYCLE.DEAD;
     this._isTaskbarConfigured = null;
-    // @ts-ignore
-    Main.wm._shouldAnimateActor = this._original_shouldAnimateActor;
   }
 
   /**
@@ -402,10 +408,6 @@ export const QuakeMode = class {
     _log(
       `*** QuakeTerminal@_launchTerminalWindow - launching a new window for terminal ${info.get_name()}  ***`
     );
-    const launchArgsMap =
-      this._settings.get_value("launch-args-map").deep_unpack() || {};
-
-    const launchArgs = launchArgsMap[info.get_id()] || "";
     const cancellable = new Gio.Cancellable();
 
     const promiseTerminalWindowInLessThanFiveSeconds = new Promise(
@@ -446,8 +448,9 @@ export const QuakeMode = class {
            * @type {Meta.WindowActor & { ease: Function }}
            */
           const actor = ourWindow.get_compositor_private();
-          actor.set_name("quake-terminal");
+          actor.set_name(this._actorName);
           this._terminalWindow = ourWindow;
+          this._registerActor(actor);
           this._internalState = QuakeMode.LIFECYCLE.CREATED_ACTOR;
 
           // Keeps the Terminal out of Overview mode and Alt-Tab window switching
@@ -478,8 +481,7 @@ export const QuakeMode = class {
         );
 
         const exec = info.get_string("Exec");
-        const cleanedExec = this._cleanDesktopFileExec(exec);
-        let fullCommand = `${cleanedExec} ${launchArgs}`;
+        const fullCommand = buildLaunchCommand(exec, this._profile.launchArgs);
 
         try {
           const [success, argv] = GLib.shell_parse_argv(fullCommand);
@@ -645,7 +647,7 @@ export const QuakeMode = class {
       mode: Clutter.AnimationMode.EASE_IN_QUAD,
       translation_y: 0,
       opacity: 255,
-      duration: this._settings.get_int("animation-time"),
+      duration: this.windowConfig.animationTime,
       onComplete: () => {
         this._isTransitioning = false;
       },
@@ -660,7 +662,7 @@ export const QuakeMode = class {
     this.actor.ease({
       mode: Clutter.AnimationMode.EASE_OUT_QUAD,
       translation_y: this.actor.height * -1,
-      duration: this._settings.get_int("animation-time"),
+      duration: this.windowConfig.animationTime,
       onComplete: () => {
         Main.wm.skipNextEffect(this.actor);
         this.actor.meta_window.minimize();
@@ -678,12 +680,10 @@ export const QuakeMode = class {
       monitorDisplayScreenIndex
     );
 
-    const verticalSettingsValue = this._settings.get_int("vertical-size");
-    const horizontalSettingsValue = this._settings.get_int("horizontal-size");
-
-    const horizontalAlignmentSettingsValue = this._settings.get_int(
-      "horizontal-alignment"
-    );
+    const verticalSettingsValue = this.windowConfig.verticalSize;
+    const horizontalSettingsValue = this.windowConfig.horizontalSize;
+    const horizontalAlignmentSettingsValue =
+      this.windowConfig.horizontalAlignment;
 
     const terminalHeight = Math.round(
       (verticalSettingsValue * area.height) / 100
@@ -712,7 +712,7 @@ export const QuakeMode = class {
 
   _configureSkipTaskbarProperty() {
     const terminalWindow = this.terminalWindow;
-    const shouldSkipTaskbar = this._settings.get_boolean("skip-taskbar");
+    const shouldSkipTaskbar = this.windowConfig.skipTaskbar;
 
     Object.defineProperty(terminalWindow, "skip_taskbar", {
       get() {
@@ -728,61 +728,13 @@ export const QuakeMode = class {
     this._isTaskbarConfigured = true;
   }
 
-  _configureActorCloseAnimation() {
-    /** We will use `self` to refer to the extension inside the patched method. */
-    const self = this;
-
-    // @ts-ignore
-    Main.wm._shouldAnimateActor = function (
-      /**
-       * @type {Meta.WindowActor & { ease: Function }}
-       */
-      actor,
-      /** @type {any} */ types
-    ) {
-      const stack = new Error().stack;
-      const forClosing = stack.includes("_destroyWindow@");
-
-      /**
-       * We specifically handle window closing events, but only when our actor is the target.
-       * For all other cases, the original behavior remains in effect.
-       */
-      if (!forClosing || actor !== self.actor) {
-        return self._original_shouldAnimateActor.apply(this, [actor, types]);
-      }
-
-      /** Store the original ease() method of the terminal actor. */
-      const originalActorAnimate = actor.ease;
-
-      /**
-       * Intercept the next call to actor.animate() to perform a custom bottom-up close animation.
-       * Afterward, immediately restore the original behavior.
-       */
-      actor.ease = function () {
-        actor.ease = originalActorAnimate;
-
-        originalActorAnimate.call(actor, {
-          mode: Clutter.AnimationMode.EASE_OUT_QUAD,
-          translation_y: actor.height * -1,
-          duration: self._settings.get_int("animation-time"),
-          onComplete: () => {
-            // @ts-ignore
-            Main.wm._destroyWindowDone(Main.wm._shellwm, actor);
-          },
-        });
-      };
-
-      return true;
-    };
-  }
-
   /**
    * Hides the terminal when it loses focus.
    *
    * @param {Meta.Display} source - The display object.
    */
   _handleHideOnFocusLoss(source) {
-    const shouldAutoHide = this._settings.get_boolean("auto-hide-window");
+    const shouldAutoHide = this.windowConfig.autoHide;
 
     if (!shouldAutoHide) {
       return;
@@ -804,7 +756,7 @@ export const QuakeMode = class {
   }
 
   _handleAlwaysOnTop() {
-    const shouldAlwaysOnTop = this._settings.get_boolean("always-on-top");
+    const shouldAlwaysOnTop = this.windowConfig.alwaysOnTop;
 
     if (!shouldAlwaysOnTop && !this.terminalWindow.is_above()) {
       return;
@@ -854,50 +806,4 @@ export const QuakeMode = class {
     }
   }
 
-  /**
-   * Cleans desktop file Exec field by removing field codes that are not applicable
-   * for terminal launching in quake mode.
-   *
-   * According to Desktop Entry Specification, field codes include:
-   * %f - single file name
-   * %F - multiple file names
-   * %u - single URL
-   * %U - multiple URLs
-   * %d - deprecated (single directory name)
-   * %D - deprecated (multiple directory names)
-   * %n - deprecated (single filename without path)
-   * %N - deprecated (multiple filenames without path)
-   * %i - icon field prefixed by --icon
-   * %c - translated name of the application
-   * %k - location of desktop file
-   * %v - deprecated (device)
-   * %% - literal percent sign
-   *
-   * For terminal applications in quake mode, we don't pass any files or URLs,
-   * so we remove these field codes except for %%.
-   *
-   * @param {string} exec - The Exec field from the desktop file
-   * @returns {string} The cleaned Exec command
-   */
-  _cleanDesktopFileExec(exec) {
-    if (!exec) {
-      return "";
-    }
-
-    // Handle %% first (literal percent sign) by temporarily replacing it
-    const tempReplacement = "___PERCENT_PLACEHOLDER___";
-    let cleaned = exec.replace(/%%/g, tempReplacement);
-
-    // Remove all standard desktop file field codes
-    // Match % followed by a letter (case insensitive)
-    cleaned = cleaned.replace(/%[fFuUdDnNickv]/g, "");
-
-    // Restore literal percent signs
-    cleaned = cleaned.replace(new RegExp(tempReplacement, "g"), "%");
-
-    // Clean up any extra whitespace that might be left
-    cleaned = cleaned.replace(/\s+/g, " ").trim();
-
-    return cleaned;
-  }
 };

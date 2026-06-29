@@ -21,6 +21,8 @@
 import Clutter from "gi://Clutter";
 import * as Main from "resource:///org/gnome/shell/ui/main.js";
 
+const DEFAULT_CLOSE_ANIMATION_DURATION = 250;
+
 /**
  * Coordinates the shell close-animation patch shared by all Quake actors.
  */
@@ -32,7 +34,7 @@ export class ShellPatchCoordinator {
     this._installed = false;
     this._originalShouldAnimateActor = null;
     this._installedShouldAnimateActor = null;
-    this._managedActors = new Set();
+    this._managedActors = new Map();
     this._pendingActors = new WeakSet();
   }
 
@@ -92,11 +94,15 @@ export class ShellPatchCoordinator {
    * Registers an actor for the shared close-animation patch.
    *
    * @param {object|null|undefined} actor - Actor to manage.
+   * @param {number} [animationDuration] - Close animation duration in milliseconds.
    * @returns {void}
    */
-  registerActor(actor) {
+  registerActor(actor, animationDuration = DEFAULT_CLOSE_ANIMATION_DURATION) {
     if (actor) {
-      this._managedActors.add(actor);
+      this._managedActors.set(
+        actor,
+        this._normalizeAnimationDuration(animationDuration)
+      );
     }
   }
 
@@ -155,6 +161,30 @@ export class ShellPatchCoordinator {
   }
 
   /**
+   * Normalizes profile animation durations for shell close animations.
+   *
+   * @param {number} animationDuration - Candidate duration in milliseconds.
+   * @returns {number} Safe animation duration.
+   */
+  _normalizeAnimationDuration(animationDuration) {
+    if (!Number.isFinite(animationDuration) || animationDuration < 0) {
+      return DEFAULT_CLOSE_ANIMATION_DURATION;
+    }
+
+    return animationDuration;
+  }
+
+  /**
+   * Gets the close-animation duration for an actor.
+   *
+   * @param {object} actor - Registered window actor.
+   * @returns {number} Animation duration in milliseconds.
+   */
+  _getActorAnimationDuration(actor) {
+    return this._managedActors.get(actor) ?? DEFAULT_CLOSE_ANIMATION_DURATION;
+  }
+
+  /**
    * Delegates to the original shell animation predicate when available.
    *
    * @param {Function|null|undefined} originalShouldAnimateActor - Original shell animation predicate.
@@ -192,14 +222,14 @@ export class ShellPatchCoordinator {
 
     pendingActors.add(actor);
 
-    actor.ease = function () {
+    actor.ease = () => {
       actor.ease = originalEase;
       pendingActors.delete(actor);
 
       originalEase.call(actor, {
         mode: Clutter.AnimationMode.EASE_OUT_QUAD,
         translation_y: actor.height * -1,
-        duration: 250,
+        duration: this._getActorAnimationDuration(actor),
         onComplete: () => {
           Main.wm._destroyWindowDone(Main.wm._shellwm, actor);
         },
