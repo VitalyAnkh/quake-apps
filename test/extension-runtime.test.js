@@ -17,9 +17,15 @@ function profile(overrides = {}) {
 function createHarness(options = {}) {
   const strv = new Map();
   const setCalls = [];
-  const setErrors = new Map(options.setErrors ?? []);
+  const setErrors =
+    options.setErrors instanceof Map
+      ? options.setErrors
+      : new Map(options.setErrors ?? []);
   const removedBindings = [];
-  const removeErrors = new Map(options.removeErrors ?? []);
+  const removeErrors =
+    options.removeErrors instanceof Map
+      ? options.removeErrors
+      : new Map(options.removeErrors ?? []);
   const warnings = [];
   const notifications = [];
   const addResults = [...(options.addResults ?? [1])];
@@ -68,6 +74,7 @@ function createHarness(options = {}) {
     actionModes: "modes",
     failureAction: options.failureAction ?? "NONE",
     registeredBindingNames,
+    pendingRemovalProfileIds: options.pendingRemovalProfileIds,
     warn: (message) => warnings.push(message),
     notify: (message) => notifications.push(message),
   });
@@ -245,10 +252,13 @@ describe("profile binding controller", () => {
     ]);
   });
 
-  it("continues cleanup when removeKeybinding throws during unregister", () => {
+  it("keeps a pending cleanup handle when removeKeybinding throws and clears it after retry", () => {
     const registeredBindingNames = new Map([
       ["p_bad", "profile-shortcut-0"],
       ["p_ok", "profile-shortcut-1"],
+    ]);
+    const removeErrors = new Map([
+      ["profile-shortcut-0", new Error("remove failed")],
     ]);
     const {
       controller,
@@ -256,26 +266,102 @@ describe("profile binding controller", () => {
       strv,
       warnings,
       removedBindings,
-    } = createHarness({
-      registeredBindingNames,
-      removeErrors: [["profile-shortcut-0", new Error("remove failed")]],
-    });
+    } = createHarness({ registeredBindingNames, removeErrors });
 
     strv.set("profile-shortcut-0", ["<Super>b"]);
     strv.set("profile-shortcut-1", ["<Super>o"]);
 
     assert.equal(controller.unregisterProfile("p_bad"), false);
+    assert.equal(bindings.get("p_bad"), "profile-shortcut-0");
+    assert.deepEqual(
+      controller.includeMissingRegistrationActions(
+        [],
+        [profile({ id: "p_bad" })]
+      ),
+      [{ type: "rebind", profileId: "p_bad" }]
+    );
+    assert.deepEqual(strv.get("profile-shortcut-0"), []);
+    assert.match(warnings[0], /remove failed/);
+
     assert.equal(controller.unregisterProfile("p_ok"), true);
+    assert.equal(bindings.has("p_ok"), false);
+
+    removeErrors.delete("profile-shortcut-0");
+    assert.equal(controller.unregisterProfile("p_bad"), true);
 
     assert.deepEqual(removedBindings, [
       "profile-shortcut-0",
       "profile-shortcut-1",
+      "profile-shortcut-0",
     ]);
-    assert.deepEqual(strv.get("profile-shortcut-0"), []);
-    assert.deepEqual(strv.get("profile-shortcut-1"), []);
     assert.equal(bindings.has("p_bad"), false);
-    assert.equal(bindings.has("p_ok"), false);
-    assert.match(warnings[0], /remove failed/);
+    assert.deepEqual(controller.includeMissingRegistrationActions([], []), []);
+  });
+
+  it("schedules rebind retries for pending removals that remain in runtime profiles", () => {
+    const registeredBindingNames = new Map([
+      ["p_pending", "profile-shortcut-0"],
+    ]);
+    const { controller } = createHarness({
+      registeredBindingNames,
+      removeErrors: [["profile-shortcut-0", new Error("remove failed")]],
+    });
+
+    assert.equal(controller.unregisterProfile("p_pending"), false);
+
+    assert.deepEqual(
+      controller.includeMissingRegistrationActions(
+        [],
+        [profile({ id: "p_pending" })]
+      ),
+      [{ type: "rebind", profileId: "p_pending" }]
+    );
+  });
+
+  it("schedules unregister retries for pending removals absent from runtime profiles", () => {
+    const registeredBindingNames = new Map([
+      ["p_pending", "profile-shortcut-0"],
+    ]);
+    const { controller } = createHarness({
+      registeredBindingNames,
+      removeErrors: [["profile-shortcut-0", new Error("remove failed")]],
+    });
+
+    assert.equal(controller.unregisterProfile("p_pending"), false);
+    assert.deepEqual(controller.includeMissingRegistrationActions([], []), [
+      { type: "unregister", profileId: "p_pending" },
+    ]);
+  });
+
+  it("does not register a profile while its old binding is pending removal", () => {
+    const registeredBindingNames = new Map([
+      ["p_pending", "profile-shortcut-0"],
+    ]);
+    const {
+      addCalls,
+      controller,
+      registeredBindingNames: bindings,
+      warnings,
+    } = createHarness({
+      registeredBindingNames,
+      removeErrors: [["profile-shortcut-0", new Error("remove failed")]],
+    });
+
+    assert.equal(controller.unregisterProfile("p_pending"), false);
+
+    const result = controller.registerProfile(
+      profile({ id: "p_pending", shortcut: "<Super>p" }),
+      0,
+      () => {}
+    );
+
+    assert.equal(result, false);
+    assert.equal(addCalls.length, 0);
+    assert.equal(bindings.get("p_pending"), "profile-shortcut-0");
+    assert.equal(
+      warnings.some((message) => /pending removal/.test(message)),
+      true
+    );
   });
 
   it("clears unused profile shortcut slots while preserving registered active slots", () => {
@@ -293,6 +379,25 @@ describe("profile binding controller", () => {
     assert.deepEqual(strv.get("profile-shortcut-0"), []);
     assert.deepEqual(strv.get("profile-shortcut-1"), ["<Super>active"]);
     assert.deepEqual(strv.get("profile-shortcut-2"), []);
+  });
+
+  it("sweeps pending-removal slots while preserving active registered slots", () => {
+    const registeredBindingNames = new Map([
+      ["p_pending", "profile-shortcut-1"],
+      ["p_active", "profile-shortcut-2"],
+    ]);
+    const { controller, strv } = createHarness({
+      registeredBindingNames,
+      pendingRemovalProfileIds: new Set(["p_pending"]),
+    });
+
+    strv.set("profile-shortcut-1", ["<Super>pending"]);
+    strv.set("profile-shortcut-2", ["<Super>active"]);
+
+    controller.sweepProfileShortcutSlots();
+
+    assert.deepEqual(strv.get("profile-shortcut-1"), []);
+    assert.deepEqual(strv.get("profile-shortcut-2"), ["<Super>active"]);
   });
 
   it("continues clearing all derived slots when one slot clear throws", () => {

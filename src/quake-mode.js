@@ -102,6 +102,7 @@ export const QuakeMode = class {
 
     this._sourceTimeoutLoopId = null;
     this._stageViewFallbackTimeoutId = null;
+    this._launchCancellable = null;
     this._terminalWindowUnmanagedId = null;
     this._terminalWindowFocusId = null;
     this._wmMapSignalId = null;
@@ -301,7 +302,10 @@ export const QuakeMode = class {
       this._unregisterRegisteredActor();
     }
 
-    this._patchCoordinator.registerActor(actor, this.windowConfig.animationTime);
+    this._patchCoordinator.registerActor(
+      actor,
+      this.windowConfig.animationTime
+    );
     this._registeredActor = actor;
   }
 
@@ -324,6 +328,11 @@ export const QuakeMode = class {
     const actor = this._terminalWindow
       ? this._terminalWindow.get_compositor_private()
       : null;
+
+    if (this._launchCancellable) {
+      this._launchCancellable.cancel();
+      this._launchCancellable = null;
+    }
 
     if (this._sourceTimeoutLoopId) {
       GLib.Source.remove(this._sourceTimeoutLoopId);
@@ -418,6 +427,7 @@ export const QuakeMode = class {
       `*** QuakeTerminal@_launchTerminalWindow - launching a new window for terminal ${info.get_name()}  ***`
     );
     const cancellable = new Gio.Cancellable();
+    this._launchCancellable = cancellable;
 
     const promiseTerminalWindowInLessThanFiveSeconds = new Promise(
       (resolve, reject) => {
@@ -519,7 +529,11 @@ export const QuakeMode = class {
       }
     );
 
-    return promiseTerminalWindowInLessThanFiveSeconds;
+    return promiseTerminalWindowInLessThanFiveSeconds.finally(() => {
+      if (this._launchCancellable === cancellable) {
+        this._launchCancellable = null;
+      }
+    });
   }
 
   /**
@@ -819,5 +833,4 @@ export const QuakeMode = class {
       if (cancelId > 0) cancellable.disconnect(cancelId);
     }
   }
-
 };

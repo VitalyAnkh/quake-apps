@@ -224,10 +224,10 @@ export default class QuakeTerminalExtension extends Extension {
    * Unregisters a profile keybinding using the stored binding name.
    *
    * @param {string} profileId - Runtime profile id.
-   * @returns {void}
+   * @returns {boolean} Whether the binding was removed.
    */
   _unregisterProfile(profileId) {
-    this._bindingController?.unregisterProfile(profileId);
+    return this._bindingController?.unregisterProfile(profileId) ?? false;
   }
 
   /**
@@ -247,8 +247,9 @@ export default class QuakeTerminalExtension extends Extension {
         break;
 
       case "rebind":
-        this._unregisterProfile(action.profileId);
-        this._registerProfile(action.profileId);
+        if (this._unregisterProfile(action.profileId)) {
+          this._registerProfile(action.profileId);
+        }
         break;
 
       case "destroy":

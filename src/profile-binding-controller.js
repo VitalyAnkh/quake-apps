@@ -28,6 +28,7 @@ import { MAX_PROFILE_COUNT } from "./profile-store.js";
  * @property {unknown} actionModes - Action modes passed to addKeybinding.
  * @property {unknown} failureAction - Failure action returned by addKeybinding.
  * @property {Map<string, string>} registeredBindingNames - Registered binding names keyed by profile id.
+ * @property {Set<string>} [pendingRemovalProfileIds] - Profile ids whose shell binding removal must be retried.
  * @property {(message: string) => void} [warn] - Warning sink.
  * @property {(message: string) => void} [notify] - User notification sink.
  */
@@ -48,6 +49,8 @@ export class ProfileBindingController {
     this._actionModes = options.actionModes;
     this._failureAction = options.failureAction;
     this._registeredBindingNames = options.registeredBindingNames;
+    this._pendingRemovalProfileIds =
+      options.pendingRemovalProfileIds ?? new Set();
     this._warn = options.warn ?? (() => {});
     this._notify = options.notify ?? (() => {});
   }
@@ -65,7 +68,34 @@ export class ProfileBindingController {
         .filter((action) => ["register", "rebind"].includes(action.type))
         .map((action) => action.profileId)
     );
+    const scheduledUnregistrationIds = new Set(
+      actions
+        .filter((action) => action.type === "unregister")
+        .map((action) => action.profileId)
+    );
+    const nextProfileIds = new Set(profiles.map((profile) => profile.id));
     const nextActions = [...actions];
+
+    for (const profileId of this._pendingRemovalProfileIds) {
+      if (nextProfileIds.has(profileId)) {
+        if (!scheduledRegistrationIds.has(profileId)) {
+          nextActions.push({
+            type: "rebind",
+            profileId,
+          });
+          scheduledRegistrationIds.add(profileId);
+        }
+        continue;
+      }
+
+      if (!scheduledUnregistrationIds.has(profileId)) {
+        nextActions.push({
+          type: "unregister",
+          profileId,
+        });
+        scheduledUnregistrationIds.add(profileId);
+      }
+    }
 
     for (const profile of profiles) {
       if (
@@ -95,6 +125,13 @@ export class ProfileBindingController {
    */
   registerProfile(profile, slot, handler) {
     const bindingName = this.bindingNameForSlot(slot);
+
+    if (this._pendingRemovalProfileIds.has(profile.id)) {
+      this._warn(
+        `Skipping Quake Terminal shortcut registration for profile ${profile.id}: old binding is pending removal`
+      );
+      return false;
+    }
 
     if (!this._safeSetShortcutSlot(bindingName, profile)) {
       return false;
@@ -150,14 +187,17 @@ export class ProfileBindingController {
       this._windowManager.removeKeybinding(bindingName);
     } catch (error) {
       removed = false;
+      this._pendingRemovalProfileIds.add(profileId);
       this._warn(
         `Unable to remove Quake Terminal shortcut for profile ${profileId}: ${error}`
       );
     } finally {
-      if (!this._safeClearSlot(bindingName)) {
-        removed = false;
-      }
+      this._safeClearSlot(bindingName);
+    }
+
+    if (removed) {
       this._registeredBindingNames.delete(profileId);
+      this._pendingRemovalProfileIds.delete(profileId);
     }
 
     return removed;
@@ -169,7 +209,11 @@ export class ProfileBindingController {
    * @returns {void}
    */
   sweepProfileShortcutSlots() {
-    const activeBindingNames = new Set(this._registeredBindingNames.values());
+    const activeBindingNames = new Set(
+      [...this._registeredBindingNames]
+        .filter(([profileId]) => !this._pendingRemovalProfileIds.has(profileId))
+        .map(([, bindingName]) => bindingName)
+    );
 
     for (const bindingName of this._allProfileShortcutBindingNames()) {
       if (!activeBindingNames.has(bindingName)) {
