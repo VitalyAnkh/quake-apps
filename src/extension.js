@@ -164,11 +164,23 @@ export default class QuakeTerminalExtension extends Extension {
 
     this._rebuildProfileMaps(nextProfiles);
 
-    for (const action of actions) {
-      this._applyProfileAction(action);
+    try {
+      for (const action of actions) {
+        try {
+          this._applyProfileAction(action);
+        } catch (error) {
+          console.warn(
+            `Unable to apply Quake Terminal profile action ${JSON.stringify(action)}: ${error}`
+          );
+        }
+      }
+    } finally {
+      try {
+        this._bindingController.sweepProfileShortcutSlots();
+      } catch (error) {
+        console.warn(`Unable to sweep Quake Terminal shortcut slots: ${error}`);
+      }
     }
-
-    this._bindingController.sweepProfileShortcutSlots();
   }
 
   /**
@@ -268,8 +280,11 @@ export default class QuakeTerminalExtension extends Extension {
       return;
     }
 
-    quakeMode.destroy();
-    this._quakeModesByProfileId.delete(profileId);
+    try {
+      quakeMode.destroy();
+    } finally {
+      this._quakeModesByProfileId.delete(profileId);
+    }
   }
 
   /**

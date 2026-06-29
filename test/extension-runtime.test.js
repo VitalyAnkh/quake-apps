@@ -85,6 +85,46 @@ function createHarness(options = {}) {
 }
 
 describe("profile binding controller", () => {
+  it("skips addKeybinding and keeps registering later profiles when the shortcut mirror write throws", () => {
+    const {
+      addCalls,
+      controller,
+      registeredBindingNames,
+      strv,
+      warnings,
+      notifications,
+    } = createHarness({
+      setErrors: [
+        [
+          "profile-shortcut-0",
+          (value) =>
+            value.length > 0 ? new Error("shortcut mirror failed") : null,
+        ],
+      ],
+    });
+
+    const firstResult = controller.registerProfile(
+      profile({ id: "p_mirror_fail", shortcut: "<Super>f" }),
+      0,
+      () => {}
+    );
+    const secondResult = controller.registerProfile(
+      profile({ id: "p_later", shortcut: "<Super>l" }),
+      1,
+      () => {}
+    );
+
+    assert.equal(firstResult, false);
+    assert.equal(secondResult, true);
+    assert.equal(addCalls.length, 1);
+    assert.equal(addCalls[0].name, "profile-shortcut-1");
+    assert.equal(registeredBindingNames.has("p_mirror_fail"), false);
+    assert.equal(registeredBindingNames.get("p_later"), "profile-shortcut-1");
+    assert.deepEqual(strv.get("profile-shortcut-1"), ["<Super>l"]);
+    assert.match(warnings[0], /shortcut mirror failed/);
+    assert.equal(notifications.length, 1);
+  });
+
   it("clears the slot and does not record bindings when addKeybinding returns the configured failure action", () => {
     const {
       controller,

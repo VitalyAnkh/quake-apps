@@ -96,7 +96,9 @@ export class ProfileBindingController {
   registerProfile(profile, slot, handler) {
     const bindingName = this.bindingNameForSlot(slot);
 
-    this._settings.set_strv(bindingName, [profile.shortcut]);
+    if (!this._safeSetShortcutSlot(bindingName, profile)) {
+      return false;
+    }
 
     let bindingAction = this._failureAction;
 
@@ -230,6 +232,26 @@ export class ProfileBindingController {
    */
   _isBindingActionFailure(bindingAction) {
     return bindingAction === this._failureAction || bindingAction === 0;
+  }
+
+  /**
+   * Sets one profile shortcut slot before shell registration.
+   *
+   * @param {string} bindingName - GSettings keybinding slot name.
+   * @param {object} profile - Profile whose shortcut should be mirrored.
+   * @returns {boolean} Whether the shortcut mirror was written.
+   */
+  _safeSetShortcutSlot(bindingName, profile) {
+    try {
+      this._settings.set_strv(bindingName, [profile.shortcut]);
+      return true;
+    } catch (error) {
+      this._warn(
+        `Unable to set Quake Terminal shortcut slot ${bindingName} for profile ${profile.id}: ${error}`
+      );
+      this._notify(`Unable to register shortcut for ${profile.appId}.`);
+      return false;
+    }
   }
 
   /**
