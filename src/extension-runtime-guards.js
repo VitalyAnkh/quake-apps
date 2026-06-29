@@ -22,12 +22,15 @@
  * Checks whether a hotkey callback still has a live extension runtime.
  *
  * @param {object} runtime - Extension instance or compatible runtime object.
+ * @param {symbol | null | undefined} callbackGeneration - Runtime generation captured by the callback.
  * @returns {boolean} Whether profile hotkey handling may proceed.
  */
-export function isHotkeyRuntimeReady(runtime) {
+export function isHotkeyRuntimeReady(runtime, callbackGeneration) {
   return Boolean(
     runtime._isEnabled &&
       !runtime._isDisposed &&
+      runtime._runtimeGeneration &&
+      runtime._runtimeGeneration === callbackGeneration &&
       runtime._profilesById &&
       runtime._quakeModesByProfileId &&
       runtime._appSystem &&

@@ -44,6 +44,7 @@ export default class QuakeTerminalExtension extends Extension {
   enable() {
     this._isEnabled = true;
     this._isDisposed = false;
+    this._runtimeGeneration = Symbol("quake-terminal-runtime");
     this._settings = this.getSettings();
     this._appSystem = Shell.AppSystem.get_default();
     this._profiles = [];
@@ -75,6 +76,7 @@ export default class QuakeTerminalExtension extends Extension {
   disable() {
     this._isEnabled = false;
     this._isDisposed = true;
+    this._runtimeGeneration = null;
 
     const cleanupStep = (description, callback) => {
       try {
@@ -133,6 +135,7 @@ export default class QuakeTerminalExtension extends Extension {
       this._bindingController = null;
       this._pendingProfileActions?.clear();
       this._pendingProfileActions = null;
+      this._runtimeGeneration = null;
       this._profilesChangedId = null;
       this._patchCoordinator = null;
     }
@@ -172,7 +175,8 @@ export default class QuakeTerminalExtension extends Extension {
         diffProfiles(this._profiles, nextProfiles),
         nextProfiles
       ),
-      nextProfiles
+      nextProfiles,
+      this._quakeModesByProfileId
     );
 
     this._rebuildProfileMaps(nextProfiles);
@@ -183,7 +187,11 @@ export default class QuakeTerminalExtension extends Extension {
           this._applyProfileAction(action);
           this._pendingProfileActions.recordSuccess(action);
         } catch (error) {
-          this._pendingProfileActions.recordFailure(action, nextProfiles);
+          this._pendingProfileActions.recordFailure(
+            action,
+            nextProfiles,
+            this._quakeModesByProfileId
+          );
           console.warn(
             `Unable to apply Quake Terminal profile action ${JSON.stringify(action)}: ${error}`
           );
@@ -228,8 +236,10 @@ export default class QuakeTerminalExtension extends Extension {
       return;
     }
 
+    const runtimeGeneration = this._runtimeGeneration;
+
     this._bindingController.registerProfile(profile, slot, () =>
-      this._handleProfileHotkey(profileId).catch((reason) =>
+      this._handleProfileHotkey(profileId, runtimeGeneration).catch((reason) =>
         console.log(reason)
       )
     );
@@ -296,11 +306,8 @@ export default class QuakeTerminalExtension extends Extension {
       return;
     }
 
-    try {
-      quakeMode.destroy();
-    } finally {
-      this._quakeModesByProfileId.delete(profileId);
-    }
+    quakeMode.destroy();
+    this._quakeModesByProfileId.delete(profileId);
   }
 
   /**
@@ -322,10 +329,11 @@ export default class QuakeTerminalExtension extends Extension {
    * Toggles the quake mode bound to a profile hotkey.
    *
    * @param {string} profileId - Runtime profile id.
+   * @param {symbol} runtimeGeneration - Runtime generation captured by the keybinding handler.
    * @returns {Promise<void>} Promise resolved after toggle handling finishes.
    */
-  async _handleProfileHotkey(profileId) {
-    if (!isHotkeyRuntimeReady(this)) {
+  async _handleProfileHotkey(profileId, runtimeGeneration) {
+    if (!isHotkeyRuntimeReady(this, runtimeGeneration)) {
       return;
     }
 

@@ -58,4 +58,36 @@ describe("pending profile actions", () => {
 
     assert.deepEqual(pendingActions.merge([action], profiles), [action]);
   });
+
+  it("retries failed destroy actions while the quake mode handle still exists", () => {
+    const pendingActions = new PendingProfileActions();
+    const action = { type: "destroy", profileId: "p_cleanup" };
+    const quakeModesByProfileId = new Map([["p_cleanup", {}]]);
+
+    pendingActions.recordFailure(action, [], quakeModesByProfileId);
+
+    assert.deepEqual(
+      pendingActions.merge([], [], quakeModesByProfileId),
+      [action]
+    );
+  });
+
+  it("drops pending destroy actions after the quake mode handle is gone", () => {
+    const pendingActions = new PendingProfileActions();
+    const action = { type: "destroy", profileId: "p_cleanup" };
+    const quakeModesByProfileId = new Map([["p_cleanup", {}]]);
+
+    pendingActions.recordFailure(action, [], quakeModesByProfileId);
+
+    assert.deepEqual(pendingActions.merge([], [], new Map()), []);
+  });
+
+  it("does not track destroy failures when no quake mode handle exists", () => {
+    const pendingActions = new PendingProfileActions();
+    const action = { type: "destroy", profileId: "p_missing" };
+
+    pendingActions.recordFailure(action, [], new Map());
+
+    assert.deepEqual(pendingActions.merge([], [], new Map()), []);
+  });
 });

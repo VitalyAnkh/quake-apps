@@ -18,7 +18,7 @@
  * If this extension breaks your desktop you get to keep all of the pieces...
  */
 
-const RETRYABLE_ACTION_TYPES = new Set(["apply-window-update"]);
+const RETRYABLE_ACTION_TYPES = new Set(["apply-window-update", "destroy"]);
 
 /**
  * @typedef {object} ProfileAction
@@ -42,10 +42,11 @@ export class PendingProfileActions {
    *
    * @param {ProfileAction[]} actions - Newly computed actions.
    * @param {object[]} profiles - Current runtime-valid profiles.
+   * @param {Map<string, object>} [quakeModesByProfileId] - Live quake modes keyed by profile id.
    * @returns {ProfileAction[]} Actions with pending retries appended.
    */
-  merge(actions, profiles) {
-    this._pruneStaleActions(profiles);
+  merge(actions, profiles, quakeModesByProfileId = new Map()) {
+    this._pruneStaleActions(profiles, quakeModesByProfileId);
 
     const mergedActions = [...actions];
     const scheduledKeys = new Set(actions.map((action) => this._key(action)));
@@ -65,15 +66,14 @@ export class PendingProfileActions {
    *
    * @param {ProfileAction} action - Failed action.
    * @param {object[]} profiles - Current runtime-valid profiles.
+   * @param {Map<string, object>} [quakeModesByProfileId] - Live quake modes keyed by profile id.
    * @returns {void}
    */
-  recordFailure(action, profiles) {
+  recordFailure(action, profiles, quakeModesByProfileId = new Map()) {
     const runtimeProfileIds = this._runtimeProfileIds(profiles);
+    const quakeModeIds = this._quakeModeIds(quakeModesByProfileId);
 
-    if (
-      RETRYABLE_ACTION_TYPES.has(action.type) &&
-      runtimeProfileIds.has(action.profileId)
-    ) {
+    if (this._isRelevant(action, runtimeProfileIds, quakeModeIds)) {
       this._actionsByKey.set(this._key(action), { ...action });
     }
   }
@@ -101,16 +101,38 @@ export class PendingProfileActions {
    * Removes pending actions that no longer target runtime-valid profiles.
    *
    * @param {object[]} profiles - Current runtime-valid profiles.
+   * @param {Map<string, object>} quakeModesByProfileId - Live quake modes keyed by profile id.
    * @returns {void}
    */
-  _pruneStaleActions(profiles) {
+  _pruneStaleActions(profiles, quakeModesByProfileId) {
     const runtimeProfileIds = this._runtimeProfileIds(profiles);
+    const quakeModeIds = this._quakeModeIds(quakeModesByProfileId);
 
     for (const [key, action] of this._actionsByKey) {
-      if (!runtimeProfileIds.has(action.profileId)) {
+      if (!this._isRelevant(action, runtimeProfileIds, quakeModeIds)) {
         this._actionsByKey.delete(key);
       }
     }
+  }
+
+  /**
+   * Checks whether a failed action is still relevant enough to retry.
+   *
+   * @param {ProfileAction} action - Profile action.
+   * @param {Set<string>} runtimeProfileIds - Current runtime-valid profile ids.
+   * @param {Set<string>} quakeModeIds - Live quake mode profile ids.
+   * @returns {boolean} Whether the action should remain pending.
+   */
+  _isRelevant(action, runtimeProfileIds, quakeModeIds) {
+    if (!RETRYABLE_ACTION_TYPES.has(action.type)) {
+      return false;
+    }
+
+    if (action.type === "destroy") {
+      return quakeModeIds.has(action.profileId);
+    }
+
+    return runtimeProfileIds.has(action.profileId);
   }
 
   /**
@@ -131,5 +153,15 @@ export class PendingProfileActions {
    */
   _runtimeProfileIds(profiles) {
     return new Set(profiles.map((profile) => profile.id));
+  }
+
+  /**
+   * Returns the set of live quake mode profile ids.
+   *
+   * @param {Map<string, object>} quakeModesByProfileId - Live quake modes keyed by profile id.
+   * @returns {Set<string>} Quake mode profile ids.
+   */
+  _quakeModeIds(quakeModesByProfileId) {
+    return new Set(quakeModesByProfileId.keys());
   }
 }
