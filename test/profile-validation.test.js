@@ -13,6 +13,20 @@ import {
 } from "../src/profile-validation.js";
 
 describe("profile-validation", () => {
+  it("reports non-array profile lists as invalid", () => {
+    for (const profiles of [null, {}, "not-array"]) {
+      assert.deepEqual(validateProfiles(profiles), {
+        valid: false,
+        errors: [
+          {
+            code: "invalid-profiles",
+            profileId: "",
+          },
+        ],
+      });
+    }
+  });
+
   it("reports missing app and shortcut", () => {
     const result = validateProfiles([
       createDefaultProfile({
@@ -127,6 +141,10 @@ describe("profile-validation", () => {
     );
   });
 
+  it("returns no runtime profiles for non-array profile lists", () => {
+    assert.deepEqual(getValidRuntimeProfiles("not-array"), []);
+  });
+
   it("filters both participants in duplicate runtime profiles", () => {
     const profiles = [
       createDefaultProfile({
@@ -147,6 +165,43 @@ describe("profile-validation", () => {
       createDefaultProfile({
         id: "p_shortcut_b",
         appId: "shortcut-b.desktop",
+        shortcut: "<Super>s",
+      }),
+      createDefaultProfile({
+        id: "p_valid",
+        appId: "valid.desktop",
+        shortcut: "<Super>v",
+      }),
+    ];
+
+    assert.deepEqual(
+      getValidRuntimeProfiles(profiles).map((profile) => profile.id),
+      ["p_valid"]
+    );
+  });
+
+  it("filters enabled runtime profiles that duplicate disabled profiles", () => {
+    const profiles = [
+      createDefaultProfile({
+        id: "p_disabled_app",
+        appId: "same-app.desktop",
+        shortcut: "<Super>d",
+        enabled: false,
+      }),
+      createDefaultProfile({
+        id: "p_enabled_app",
+        appId: "same-app.desktop",
+        shortcut: "<Super>a",
+      }),
+      createDefaultProfile({
+        id: "p_disabled_shortcut",
+        appId: "disabled-shortcut.desktop",
+        shortcut: "<Super>s",
+        enabled: false,
+      }),
+      createDefaultProfile({
+        id: "p_enabled_shortcut",
+        appId: "enabled-shortcut.desktop",
         shortcut: "<Super>s",
       }),
       createDefaultProfile({

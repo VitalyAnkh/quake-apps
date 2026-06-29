@@ -35,12 +35,24 @@ const UNIQUE_PROFILE_FIELDS = Object.freeze([
 /**
  * Validates profiles for preferences and runtime use.
  *
- * @param {object[]} profiles - Normalized profile list.
+ * @param {unknown} profiles - Normalized profile list.
  * @returns {{ valid: boolean, errors: object[] }} Validation result.
  */
 export function validateProfiles(profiles) {
   const errors = [];
   const seenFields = createSeenFieldMaps();
+
+  if (!Array.isArray(profiles)) {
+    errors.push({
+      code: "invalid-profiles",
+      profileId: "",
+    });
+
+    return {
+      valid: false,
+      errors,
+    };
+  }
 
   if (profiles.length > MAX_PROFILE_COUNT) {
     errors.push({
@@ -64,7 +76,7 @@ export function validateProfiles(profiles) {
 /**
  * Returns enabled profiles that are safe for runtime registration.
  *
- * @param {object[]} profiles - Normalized profiles.
+ * @param {unknown} profiles - Normalized profiles.
  * @returns {object[]} Profiles safe for runtime registration.
  */
 export function getValidRuntimeProfiles(profiles) {
@@ -158,7 +170,10 @@ function collectUniqueField(profile, field, seen, code, errors) {
  * @returns {boolean} Whether runtime registration should stop entirely.
  */
 function hasGlobalRuntimeError(errors) {
-  return errors.some((error) => error.code === "too-many-profiles");
+  return errors.some(
+    (error) =>
+      error.code === "too-many-profiles" || error.code === "invalid-profiles"
+  );
 }
 
 /**
