@@ -437,6 +437,46 @@ describe("profile binding controller", () => {
     assert.equal(bindings.get("p_replacement"), "profile-shortcut-0");
   });
 
+  it("does not register a replacement after retry clears a binding still owned by a pending profile", () => {
+    const registeredBindingNames = new Map([
+      ["p_old", "profile-shortcut-0"],
+    ]);
+    const removeErrors = new Map([
+      ["profile-shortcut-0", new Error("remove failed")],
+    ]);
+    const {
+      addCalls,
+      controller,
+      registeredBindingNames: bindings,
+      removedBindings,
+      warnings,
+    } = createHarness({ registeredBindingNames, removeErrors });
+
+    assert.equal(controller.unregisterProfile("p_old"), false);
+
+    removeErrors.delete("profile-shortcut-0");
+    const result = controller.registerProfile(
+      profile({ id: "p_replacement", shortcut: "<Super>r" }),
+      0,
+      () => {}
+    );
+
+    assert.equal(result, false);
+    assert.equal(addCalls.length, 0);
+    assert.equal(
+      removedBindings.filter((name) => name === "profile-shortcut-0").length,
+      2
+    );
+    assert.equal(bindings.has("p_replacement"), false);
+    assert.equal(bindings.get("p_old"), "profile-shortcut-0");
+    assert.equal(
+      warnings.some((message) =>
+        /still belongs to a profile pending removal/.test(message)
+      ),
+      true
+    );
+  });
+
   it("invalidates same-generation binding activation before failed unregister cleanup", () => {
     const registeredBindingNames = new Map([
       ["p_pending", "profile-shortcut-0"],
@@ -665,6 +705,7 @@ describe("profile binding controller", () => {
       addCalls,
       controller,
       registeredBindingNames,
+      removedBindings,
       warnings,
     } = createHarness({
       removeErrors: [["profile-shortcut-0", new Error("remove failed")]],
@@ -680,6 +721,10 @@ describe("profile binding controller", () => {
 
     assert.equal(result, false);
     assert.equal(addCalls.length, 0);
+    assert.equal(
+      removedBindings.filter((name) => name === "profile-shortcut-0").length,
+      2
+    );
     assert.equal(registeredBindingNames.has("p_new"), false);
     assert.equal(
       warnings.some((message) => /profile-shortcut-0/.test(message)),
@@ -691,22 +736,27 @@ describe("profile binding controller", () => {
     );
   });
 
-  it("allows same-slot registration after a later enable reset removes a stale binding", () => {
+  it("retries stale slot removal before same-slot registration after enable reset", () => {
     const removeErrors = new Map([
       ["profile-shortcut-0", new Error("remove failed")],
     ]);
-    const { addCalls, controller, registeredBindingNames } = createHarness({
-      removeErrors,
-    });
+    const {
+      addCalls,
+      controller,
+      registeredBindingNames,
+      removedBindings,
+    } = createHarness({ removeErrors });
     const newProfile = profile({ id: "p_new", shortcut: "<Super>n" });
 
     controller.resetProfileShortcutBindings();
-    assert.equal(controller.registerProfile(newProfile, 0, () => {}), false);
 
     removeErrors.delete("profile-shortcut-0");
-    controller.resetProfileShortcutBindings();
-
     assert.equal(controller.registerProfile(newProfile, 0, () => {}), true);
+
+    assert.equal(
+      removedBindings.filter((name) => name === "profile-shortcut-0").length,
+      2
+    );
     assert.equal(addCalls.length, 1);
     assert.equal(addCalls[0].name, "profile-shortcut-0");
     assert.equal(registeredBindingNames.get("p_new"), "profile-shortcut-0");

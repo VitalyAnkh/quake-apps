@@ -140,15 +140,26 @@ export class ProfileBindingController {
     const bindingName = this.bindingNameForSlot(slot);
 
     if (this._pendingRemovalBindingNames.has(bindingName)) {
-      this._warn(
-        `Skipping Quake Terminal shortcut registration for profile ${profile.id}: binding ${bindingName} is pending removal`
-      );
-      return false;
+      if (this._safeRemoveBinding(bindingName)) {
+        this._pendingRemovalBindingNames.delete(bindingName);
+      } else {
+        this._warn(
+          `Skipping Quake Terminal shortcut registration for profile ${profile.id}: binding ${bindingName} is pending removal`
+        );
+        return false;
+      }
     }
 
     if (this._pendingRemovalProfileIds.has(profile.id)) {
       this._warn(
         `Skipping Quake Terminal shortcut registration for profile ${profile.id}: old binding is pending removal`
+      );
+      return false;
+    }
+
+    if (this._hasPendingRemovalProfileForBinding(bindingName)) {
+      this._warn(
+        `Skipping Quake Terminal shortcut registration for profile ${profile.id}: binding ${bindingName} still belongs to a profile pending removal`
       );
       return false;
     }
@@ -373,6 +384,22 @@ export class ProfileBindingController {
         .map((profileId) => this._registeredBindingNames.get(profileId))
         .filter((bindingName) => bindingName)
     );
+  }
+
+  /**
+   * Checks whether a binding still belongs to a profile pending removal.
+   *
+   * @param {string} bindingName - Shell keybinding name.
+   * @returns {boolean} Whether profile removal retry bookkeeping still owns it.
+   */
+  _hasPendingRemovalProfileForBinding(bindingName) {
+    for (const profileId of this._pendingRemovalProfileIds) {
+      if (this._registeredBindingNames.get(profileId) === bindingName) {
+        return true;
+      }
+    }
+
+    return false;
   }
 
   /**
