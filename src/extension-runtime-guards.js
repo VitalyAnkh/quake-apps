@@ -23,10 +23,15 @@
  *
  * @param {object} runtime - Extension instance or compatible runtime object.
  * @param {symbol | null | undefined} callbackGeneration - Runtime generation captured by the callback.
+ * @param {{ profileId: string, bindingName: string, token: symbol } | null} [bindingIdentity] - Binding identity captured by the callback.
  * @returns {boolean} Whether profile hotkey handling may proceed.
  */
-export function isHotkeyRuntimeReady(runtime, callbackGeneration) {
-  return Boolean(
+export function isHotkeyRuntimeReady(
+  runtime,
+  callbackGeneration,
+  bindingIdentity = null
+) {
+  const runtimeReady = Boolean(
     runtime._isEnabled &&
       !runtime._isDisposed &&
       runtime._runtimeGeneration &&
@@ -35,5 +40,21 @@ export function isHotkeyRuntimeReady(runtime, callbackGeneration) {
       runtime._quakeModesByProfileId &&
       runtime._appSystem &&
       runtime._patchCoordinator
+  );
+
+  if (!runtimeReady) {
+    return false;
+  }
+
+  if (!bindingIdentity) {
+    return true;
+  }
+
+  return Boolean(
+    runtime._bindingController?.isBindingActive(
+      bindingIdentity.profileId,
+      bindingIdentity.bindingName,
+      bindingIdentity.token
+    )
   );
 }

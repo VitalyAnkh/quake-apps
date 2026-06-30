@@ -20,6 +20,8 @@
 
 import { MAX_PROFILE_COUNT } from "./profile-store.js";
 
+const LEGACY_TERMINAL_SHORTCUT_BINDING_NAME = "terminal-shortcut";
+
 /**
  * @typedef {object} ProfileBindingControllerOptions
  * @property {{ set_strv: (name: string, value: string[]) => void }} settings - GSettings-like storage.
@@ -28,6 +30,7 @@ import { MAX_PROFILE_COUNT } from "./profile-store.js";
  * @property {unknown} actionModes - Action modes passed to addKeybinding.
  * @property {unknown} failureAction - Failure action returned by addKeybinding.
  * @property {Map<string, string>} registeredBindingNames - Registered binding names keyed by profile id.
+ * @property {Map<string, { bindingName: string, token: symbol }>} [bindingActivationTokens] - Active binding callback tokens keyed by profile id.
  * @property {Set<string>} [pendingRemovalProfileIds] - Profile ids whose shell binding removal must be retried.
  * @property {Set<string>} [pendingRemovalBindingNames] - Binding names whose shell binding removal must be retried.
  * @property {(message: string) => void} [warn] - Warning sink.
@@ -50,6 +53,8 @@ export class ProfileBindingController {
     this._actionModes = options.actionModes;
     this._failureAction = options.failureAction;
     this._registeredBindingNames = options.registeredBindingNames;
+    this._bindingActivationTokens =
+      options.bindingActivationTokens ?? new Map();
     this._pendingRemovalProfileIds =
       options.pendingRemovalProfileIds ?? new Set();
     this._pendingRemovalBindingNames =
@@ -128,10 +133,10 @@ export class ProfileBindingController {
    *
    * @param {object} profile - Runtime-valid profile.
    * @param {number} slot - Profile shortcut slot.
-   * @param {Function} handler - Keybinding activation handler.
+   * @param {Function} handlerOrFactory - Keybinding activation handler or activation-aware handler factory.
    * @returns {boolean} Whether registration was accepted by the shell.
    */
-  registerProfile(profile, slot, handler) {
+  registerProfile(profile, slot, handlerOrFactory) {
     const bindingName = this.bindingNameForSlot(slot);
 
     if (this._pendingRemovalBindingNames.has(bindingName)) {
@@ -152,6 +157,15 @@ export class ProfileBindingController {
       return false;
     }
 
+    const activation = {
+      profileId: profile.id,
+      bindingName,
+      token: Symbol(`quake-terminal-binding:${profile.id}:${bindingName}`),
+    };
+    const handler = this._createActivationHandler(
+      handlerOrFactory,
+      activation
+    );
     let bindingAction = this._failureAction;
 
     try {
@@ -181,6 +195,10 @@ export class ProfileBindingController {
     }
 
     this._registeredBindingNames.set(profile.id, bindingName);
+    this._bindingActivationTokens.set(profile.id, {
+      bindingName,
+      token: activation.token,
+    });
     return true;
   }
 
@@ -193,6 +211,8 @@ export class ProfileBindingController {
   unregisterProfile(profileId) {
     const bindingName = this._registeredBindingNames.get(profileId);
     let removed = true;
+
+    this._bindingActivationTokens.delete(profileId);
 
     if (!bindingName) {
       return false;
@@ -218,6 +238,27 @@ export class ProfileBindingController {
     }
 
     return removed;
+  }
+
+  /**
+   * Checks whether a keybinding callback still belongs to an accepted binding.
+   *
+   * @param {string} profileId - Runtime profile id captured by the callback.
+   * @param {string} bindingName - Binding name captured by the callback.
+   * @param {symbol} token - Activation token captured by the callback.
+   * @returns {boolean} Whether the callback may activate the profile.
+   */
+  isBindingActive(profileId, bindingName, token) {
+    const activeBinding = this._bindingActivationTokens.get(profileId);
+
+    return Boolean(
+      activeBinding &&
+        activeBinding.bindingName === bindingName &&
+        activeBinding.token === token &&
+        this._registeredBindingNames.get(profileId) === bindingName &&
+        !this._pendingRemovalProfileIds.has(profileId) &&
+        !this._pendingRemovalBindingNames.has(bindingName)
+    );
   }
 
   /**
@@ -255,6 +296,15 @@ export class ProfileBindingController {
   }
 
   /**
+   * Removes the legacy single-terminal shortcut binding without reviving it.
+   *
+   * @returns {boolean} Whether removal completed without throwing.
+   */
+  removeLegacyTerminalShortcut() {
+    return this._safeRemoveBinding(LEGACY_TERMINAL_SHORTCUT_BINDING_NAME);
+  }
+
+  /**
    * Removes and clears every derived profile shortcut binding.
    *
    * This is intended for extension enable before the current runtime registers
@@ -264,6 +314,8 @@ export class ProfileBindingController {
    * @returns {void}
    */
   resetProfileShortcutBindings() {
+    this.removeLegacyTerminalShortcut();
+
     for (const bindingName of this._allProfileShortcutBindingNames()) {
       if (this._safeRemoveBinding(bindingName)) {
         this._pendingRemovalBindingNames.delete(bindingName);
@@ -321,6 +373,25 @@ export class ProfileBindingController {
         .map((profileId) => this._registeredBindingNames.get(profileId))
         .filter((bindingName) => bindingName)
     );
+  }
+
+  /**
+   * Builds the Shell callback for a binding activation.
+   *
+   * @param {Function} handlerOrFactory - Callback or activation-aware factory.
+   * @param {{ profileId: string, bindingName: string, token: symbol }} activation - Binding activation identity.
+   * @returns {Function} Shell keybinding callback.
+   */
+  _createActivationHandler(handlerOrFactory, activation) {
+    if (handlerOrFactory.length > 0) {
+      const handler = handlerOrFactory(activation);
+
+      if (typeof handler === "function") {
+        return handler;
+      }
+    }
+
+    return handlerOrFactory;
   }
 
   /**

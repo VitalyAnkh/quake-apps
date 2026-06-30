@@ -437,6 +437,55 @@ describe("profile binding controller", () => {
     assert.equal(bindings.get("p_replacement"), "profile-shortcut-0");
   });
 
+  it("invalidates same-generation binding activation before failed unregister cleanup", () => {
+    const registeredBindingNames = new Map([
+      ["p_pending", "profile-shortcut-0"],
+    ]);
+    const removeErrors = new Map([
+      ["profile-shortcut-0", new Error("remove failed")],
+    ]);
+    const { controller } = createHarness({
+      registeredBindingNames,
+      removeErrors,
+    });
+    let activation = null;
+
+    assert.equal(
+      controller.registerProfile(
+        profile({ id: "p_pending", shortcut: "<Super>p" }),
+        0,
+        (nextActivation) => {
+          activation = nextActivation;
+          return () => {};
+        }
+      ),
+      true
+    );
+    assert.equal(
+      controller.isBindingActive(
+        "p_pending",
+        activation.bindingName,
+        activation.token
+      ),
+      true
+    );
+
+    assert.equal(controller.unregisterProfile("p_pending"), false);
+
+    assert.equal(
+      controller.isBindingActive(
+        "p_pending",
+        activation.bindingName,
+        activation.token
+      ),
+      false
+    );
+    assert.equal(
+      registeredBindingNames.get("p_pending"),
+      "profile-shortcut-0"
+    );
+  });
+
   it("clears unused profile shortcut slots while preserving registered active slots", () => {
     const registeredBindingNames = new Map([
       ["p_active", "profile-shortcut-1"],
@@ -572,10 +621,15 @@ describe("profile binding controller", () => {
 
     controller.resetProfileShortcutBindings();
 
-    assert.equal(removedBindings.length, MAX_PROFILE_COUNT);
-    assert.equal(removedBindings[0], "profile-shortcut-0");
+    assert.equal(removedBindings.length, MAX_PROFILE_COUNT + 1);
+    assert.equal(removedBindings[0], "terminal-shortcut");
+    assert.equal(removedBindings[1], "profile-shortcut-0");
     assert.equal(
       removedBindings[MAX_PROFILE_COUNT - 1],
+      `profile-shortcut-${MAX_PROFILE_COUNT - 2}`
+    );
+    assert.equal(
+      removedBindings[MAX_PROFILE_COUNT],
       `profile-shortcut-${MAX_PROFILE_COUNT - 1}`
     );
     assert.equal(setCalls.length, MAX_PROFILE_COUNT);
@@ -594,7 +648,7 @@ describe("profile binding controller", () => {
 
     controller.resetProfileShortcutBindings();
 
-    assert.equal(removedBindings.length, MAX_PROFILE_COUNT);
+    assert.equal(removedBindings.length, MAX_PROFILE_COUNT + 1);
     assert.deepEqual(strv.get("profile-shortcut-1"), []);
     assert.equal(
       warnings.some((message) => /profile-shortcut-0/.test(message)),
@@ -656,5 +710,60 @@ describe("profile binding controller", () => {
     assert.equal(addCalls.length, 1);
     assert.equal(addCalls[0].name, "profile-shortcut-0");
     assert.equal(registeredBindingNames.get("p_new"), "profile-shortcut-0");
+  });
+
+  it("removes the legacy terminal shortcut during a fresh enable reset", () => {
+    const { controller, removedBindings } = createHarness();
+
+    controller.resetProfileShortcutBindings();
+
+    assert.equal(removedBindings.includes("terminal-shortcut"), true);
+  });
+
+  it("continues fresh enable reset when legacy terminal shortcut removal throws", () => {
+    const { controller, removedBindings, strv, warnings } = createHarness({
+      removeErrors: [["terminal-shortcut", new Error("legacy remove failed")]],
+    });
+
+    strv.set("profile-shortcut-0", ["<Super>a"]);
+
+    controller.resetProfileShortcutBindings();
+
+    assert.equal(removedBindings.includes("terminal-shortcut"), true);
+    assert.deepEqual(strv.get("profile-shortcut-0"), []);
+    assert.equal(
+      warnings.some((message) => /terminal-shortcut/.test(message)),
+      true
+    );
+    assert.equal(
+      warnings.some((message) => /legacy remove failed/.test(message)),
+      true
+    );
+  });
+
+  it("removes the legacy terminal shortcut for cleanup without profile slots", () => {
+    const { controller, removedBindings } = createHarness();
+
+    assert.equal(controller.removeLegacyTerminalShortcut(), true);
+
+    assert.deepEqual(removedBindings, ["terminal-shortcut"]);
+  });
+
+  it("warns when legacy terminal shortcut cleanup removal throws", () => {
+    const { controller, removedBindings, warnings } = createHarness({
+      removeErrors: [["terminal-shortcut", new Error("legacy remove failed")]],
+    });
+
+    assert.equal(controller.removeLegacyTerminalShortcut(), false);
+
+    assert.deepEqual(removedBindings, ["terminal-shortcut"]);
+    assert.equal(
+      warnings.some((message) => /terminal-shortcut/.test(message)),
+      true
+    );
+    assert.equal(
+      warnings.some((message) => /legacy remove failed/.test(message)),
+      true
+    );
   });
 });

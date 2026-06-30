@@ -71,4 +71,49 @@ describe("extension runtime guards", () => {
       false
     );
   });
+
+  it("requires callback binding identity to match the active controller binding", () => {
+    const token = Symbol("binding");
+    const bindingIdentity = {
+      profileId: "p_active",
+      bindingName: "profile-shortcut-0",
+      token,
+    };
+    const ready = readyRuntime({
+      _bindingController: {
+        isBindingActive(profileId, bindingName, bindingToken) {
+          return (
+            profileId === "p_active" &&
+            bindingName === "profile-shortcut-0" &&
+            bindingToken === token
+          );
+        },
+      },
+    });
+
+    assert.equal(
+      isHotkeyRuntimeReady(
+        ready,
+        ready.runtimeGeneration,
+        bindingIdentity
+      ),
+      true
+    );
+    assert.equal(
+      isHotkeyRuntimeReady(ready, ready.runtimeGeneration, {
+        ...bindingIdentity,
+        token: Symbol("stale-binding"),
+      }),
+      false
+    );
+    const withoutBindingController = readyRuntime({ _bindingController: null });
+    assert.equal(
+      isHotkeyRuntimeReady(
+        withoutBindingController,
+        withoutBindingController.runtimeGeneration,
+        bindingIdentity
+      ),
+      false
+    );
+  });
 });

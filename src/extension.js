@@ -98,6 +98,10 @@ export default class QuakeTerminalExtension extends Extension {
         }
       }
 
+      cleanupStep("removing legacy terminal shortcut", () =>
+        this._bindingController?.removeLegacyTerminalShortcut()
+      );
+
       cleanupStep("clearing profile shortcut slots", () =>
         this._bindingController?.clearProfileShortcutSlots()
       );
@@ -185,8 +189,9 @@ export default class QuakeTerminalExtension extends Extension {
     try {
       for (const action of actions) {
         try {
-          this._applyProfileAction(action);
-          this._pendingProfileActions.recordSuccess(action);
+          if (this._applyProfileAction(action)) {
+            this._pendingProfileActions.recordSuccess(action);
+          }
         } catch (error) {
           this._pendingProfileActions.recordFailure(
             action,
@@ -227,22 +232,28 @@ export default class QuakeTerminalExtension extends Extension {
    * Registers a profile keybinding from the current runtime slot map.
    *
    * @param {string} profileId - Runtime profile id.
-   * @returns {void}
+   * @returns {boolean} Whether the binding was accepted.
    */
   _registerProfile(profileId) {
     const profile = this._profilesById.get(profileId);
     const slot = this._profileSlots.get(profileId);
 
     if (!profile || slot === undefined) {
-      return;
+      return false;
     }
 
     const runtimeGeneration = this._runtimeGeneration;
 
-    this._bindingController.registerProfile(profile, slot, () =>
-      this._handleProfileHotkey(profileId, runtimeGeneration).catch((reason) =>
-        console.log(reason)
-      )
+    return this._bindingController.registerProfile(
+      profile,
+      slot,
+      (activation) => () =>
+        this._handleProfileHotkey(
+          profileId,
+          runtimeGeneration,
+          activation.bindingName,
+          activation.token
+        ).catch((reason) => console.log(reason))
     );
   }
 
@@ -260,37 +271,36 @@ export default class QuakeTerminalExtension extends Extension {
    * Applies one profile orchestration action.
    *
    * @param {import("./profile-diff.js").ProfileDiffAction} action - Profile action.
-   * @returns {void}
+   * @returns {boolean} Whether the action applied.
    */
   _applyProfileAction(action) {
     switch (action.type) {
       case "register":
-        this._registerProfile(action.profileId);
-        break;
+        return this._registerProfile(action.profileId);
 
       case "unregister":
-        this._unregisterProfile(action.profileId);
-        break;
+        return this._unregisterProfile(action.profileId);
 
       case "rebind":
         if (this._unregisterProfile(action.profileId)) {
-          this._registerProfile(action.profileId);
+          return this._registerProfile(action.profileId);
         }
-        break;
+
+        return false;
 
       case "destroy":
         this._destroyQuakeMode(action.profileId);
-        break;
+        return true;
 
       case "apply-window-update":
         this._applyWindowUpdate(action.profileId);
-        break;
+        return true;
 
       default:
         console.warn(
           `Unknown Quake Terminal profile action: ${JSON.stringify(action)}`
         );
-        break;
+        return false;
     }
   }
 
@@ -331,10 +341,23 @@ export default class QuakeTerminalExtension extends Extension {
    *
    * @param {string} profileId - Runtime profile id.
    * @param {symbol} runtimeGeneration - Runtime generation captured by the keybinding handler.
+   * @param {string} bindingName - Binding name captured by the keybinding handler.
+   * @param {symbol} bindingToken - Binding token captured by the keybinding handler.
    * @returns {Promise<void>} Promise resolved after toggle handling finishes.
    */
-  async _handleProfileHotkey(profileId, runtimeGeneration) {
-    if (!isHotkeyRuntimeReady(this, runtimeGeneration)) {
+  async _handleProfileHotkey(
+    profileId,
+    runtimeGeneration,
+    bindingName,
+    bindingToken
+  ) {
+    if (
+      !isHotkeyRuntimeReady(this, runtimeGeneration, {
+        profileId,
+        bindingName,
+        token: bindingToken,
+      })
+    ) {
       return;
     }
 
