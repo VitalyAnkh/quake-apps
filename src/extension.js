@@ -50,6 +50,7 @@ export default class QuakeTerminalExtension extends Extension {
     this._profiles = [];
     this._profilesById = new Map();
     this._quakeModesByProfileId = new Map();
+    this._pendingDestroyQuakeModesByProfileId = new Map();
     this._registeredBindingNames = new Map();
     this._profileSlots = new Map();
     this._profilesChangedId = null;
@@ -107,16 +108,29 @@ export default class QuakeTerminalExtension extends Extension {
       );
 
       if (this._quakeModesByProfileId) {
-        for (const [profileId, quakeMode] of [
-          ...this._quakeModesByProfileId.entries(),
-        ]) {
+        for (const profileId of [...this._quakeModesByProfileId.keys()]) {
           cleanupStep(`destroying profile ${profileId}`, () =>
-            quakeMode.destroy()
+            this._destroyQuakeMode(profileId)
           );
         }
 
         cleanupStep("clearing profile mode registry", () =>
           this._quakeModesByProfileId?.clear()
+        );
+      }
+
+      if (this._pendingDestroyQuakeModesByProfileId) {
+        for (const [profileId, quakeMode] of [
+          ...this._pendingDestroyQuakeModesByProfileId.entries(),
+        ]) {
+          cleanupStep(`destroying pending profile ${profileId}`, () => {
+            quakeMode.destroy();
+            this._pendingDestroyQuakeModesByProfileId?.delete(profileId);
+          });
+        }
+
+        cleanupStep("clearing pending profile mode registry", () =>
+          this._pendingDestroyQuakeModesByProfileId?.clear()
         );
       }
 
@@ -135,6 +149,7 @@ export default class QuakeTerminalExtension extends Extension {
       this._profiles = [];
       this._profilesById = null;
       this._quakeModesByProfileId = null;
+      this._pendingDestroyQuakeModesByProfileId = null;
       this._registeredBindingNames = null;
       this._profileSlots = null;
       this._bindingController = null;
@@ -181,7 +196,7 @@ export default class QuakeTerminalExtension extends Extension {
         nextProfiles
       ),
       nextProfiles,
-      this._quakeModesByProfileId
+      this._getRetriableQuakeModesByProfileId()
     );
 
     this._rebuildProfileMaps(nextProfiles);
@@ -196,7 +211,7 @@ export default class QuakeTerminalExtension extends Extension {
           this._pendingProfileActions.recordFailure(
             action,
             nextProfiles,
-            this._quakeModesByProfileId
+            this._getRetriableQuakeModesByProfileId()
           );
           console.warn(
             `Unable to apply Quake Terminal profile action ${JSON.stringify(action)}: ${error}`
@@ -311,14 +326,41 @@ export default class QuakeTerminalExtension extends Extension {
    * @returns {void}
    */
   _destroyQuakeMode(profileId) {
-    const quakeMode = this._quakeModesByProfileId.get(profileId);
+    const pendingMode =
+      this._pendingDestroyQuakeModesByProfileId?.get(profileId);
+    const activeMode = this._quakeModesByProfileId?.get(profileId);
+    const quakeMode = pendingMode ?? activeMode;
 
     if (!quakeMode) {
       return;
     }
 
+    if (!pendingMode) {
+      this._quakeModesByProfileId?.delete(profileId);
+      this._pendingDestroyQuakeModesByProfileId?.set(profileId, quakeMode);
+    }
+
     quakeMode.destroy();
-    this._quakeModesByProfileId.delete(profileId);
+    this._pendingDestroyQuakeModesByProfileId?.delete(profileId);
+  }
+
+  /**
+   * Returns all quake mode handles that keep destroy actions retryable.
+   *
+   * @returns {Map<string, QuakeMode>} Active and pending-destroy mode handles.
+   */
+  _getRetriableQuakeModesByProfileId() {
+    const quakeModesByProfileId = new Map(
+      this._quakeModesByProfileId?.entries() ?? []
+    );
+
+    for (const [profileId, quakeMode] of [
+      ...(this._pendingDestroyQuakeModesByProfileId?.entries() ?? []),
+    ]) {
+      quakeModesByProfileId.set(profileId, quakeMode);
+    }
+
+    return quakeModesByProfileId;
   }
 
   /**
@@ -365,6 +407,25 @@ export default class QuakeTerminalExtension extends Extension {
 
     if (!profile) {
       return;
+    }
+
+    if (this._pendingDestroyQuakeModesByProfileId?.has(profileId)) {
+      const destroyAction = { type: "destroy", profileId };
+
+      try {
+        this._destroyQuakeMode(profileId);
+        this._pendingProfileActions?.recordSuccess(destroyAction);
+      } catch (error) {
+        this._pendingProfileActions?.recordFailure(
+          destroyAction,
+          this._profiles,
+          this._getRetriableQuakeModesByProfileId()
+        );
+        console.warn(
+          `Unable to destroy stale Quake Terminal profile ${profileId} before hotkey toggle: ${error}`
+        );
+        return;
+      }
     }
 
     let quakeMode = this._quakeModesByProfileId.get(profileId);
