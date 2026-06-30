@@ -57,6 +57,36 @@ export function normalizeProfileForPreferencesEdit(profile) {
 }
 
 /**
+ * Builds and validates the profile list that would be saved by deleting a profile.
+ *
+ * The current list may already be damaged; only the post-delete candidate is
+ * validated so removing the damaged profile can repair preferences state.
+ *
+ * @param {object[]} profiles - Current profiles.
+ * @param {string} profileId - Profile id to delete.
+ * @param {ProfilePreferencesValidationOptions} [options] - Validation hooks.
+ * @returns {{ valid: boolean, profiles: object[], errors: ProfileValidationError[] }} Candidate result.
+ */
+export function buildProfileDeleteCandidate(profiles, profileId, options = {}) {
+  const nextProfiles = profiles.filter((profile) => profile.id !== profileId);
+  const nextValidation = validateProfilePreferences(nextProfiles, options);
+
+  if (!nextValidation.valid) {
+    return {
+      valid: false,
+      profiles,
+      errors: nextValidation.errors,
+    };
+  }
+
+  return {
+    valid: true,
+    profiles: nextProfiles,
+    errors: [],
+  };
+}
+
+/**
  * Builds and validates the profile list that would be saved by an enable toggle.
  *
  * Existing invalid lists are rejected before applying the toggle so preferences
@@ -107,6 +137,33 @@ export function buildProfileEnableToggleCandidate(
   return {
     valid: true,
     profiles: nextProfiles,
+    errors: [],
+  };
+}
+
+/**
+ * Validates a candidate before writing it to persistent preferences.
+ *
+ * @param {object[]} profiles - Candidate profiles.
+ * @param {ProfilePreferencesValidationOptions} [options] - Validation hooks.
+ * @returns {{ valid: boolean, shouldWrite: boolean, profiles: object[], errors: ProfileValidationError[] }} Save candidate result.
+ */
+export function validateProfileSaveCandidate(profiles, options = {}) {
+  const validation = validateProfilePreferences(profiles, options);
+
+  if (!validation.valid) {
+    return {
+      valid: false,
+      shouldWrite: false,
+      profiles,
+      errors: validation.errors,
+    };
+  }
+
+  return {
+    valid: true,
+    shouldWrite: true,
+    profiles,
     errors: [],
   };
 }

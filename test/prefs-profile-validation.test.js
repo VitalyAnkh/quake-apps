@@ -4,11 +4,13 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { createDefaultProfile } from "../src/profile-store.js";
 import {
+  buildProfileDeleteCandidate,
   buildProfileEnableToggleCandidate,
   formatProfileValidationErrors,
   isProfileEnabledActive,
   normalizeProfileForPreferencesEdit,
   validateProfilePreferences,
+  validateProfileSaveCandidate,
 } from "../src/prefs-profile-validation.js";
 
 function profile(overrides = {}) {
@@ -65,6 +67,50 @@ describe("prefs-profile-validation", () => {
     assert.notEqual(result.profiles, profiles);
     assert.equal(result.profiles[0].enabled, true);
     assert.deepEqual(result.errors, []);
+  });
+
+  it("allows deleting the damaged profile when the remaining candidate is valid", () => {
+    const profiles = [
+      profile({ id: "p_damaged", enabled: "yes" }),
+      profile({ id: "p_other", appId: "other.desktop", shortcut: "<Super>o" }),
+    ];
+    const result = buildProfileDeleteCandidate(profiles, "p_damaged");
+
+    assert.equal(result.valid, true);
+    assert.notEqual(result.profiles, profiles);
+    assert.deepEqual(
+      result.profiles.map((currentProfile) => currentProfile.id),
+      ["p_other"]
+    );
+    assert.deepEqual(result.errors, []);
+  });
+
+  it("blocks deleting another profile when the remaining candidate is invalid", () => {
+    const profiles = [
+      profile({ id: "p_damaged", enabled: "yes" }),
+      profile({ id: "p_other", appId: "other.desktop", shortcut: "<Super>o" }),
+    ];
+    const result = buildProfileDeleteCandidate(profiles, "p_other");
+
+    assert.equal(result.valid, false);
+    assert.equal(result.profiles, profiles);
+    assert.deepEqual(
+      result.errors.map((error) => error.code),
+      ["invalid-enabled"]
+    );
+  });
+
+  it("returns the original profiles and a no-write signal for invalid save candidates", () => {
+    const profiles = [profile({ enabled: "yes" })];
+    const result = validateProfileSaveCandidate(profiles);
+
+    assert.equal(result.valid, false);
+    assert.equal(result.shouldWrite, false);
+    assert.equal(result.profiles, profiles);
+    assert.deepEqual(
+      result.errors.map((error) => error.code),
+      ["invalid-enabled"]
+    );
   });
 
   it("reports invalid shortcut accelerators with an injectable validator", () => {

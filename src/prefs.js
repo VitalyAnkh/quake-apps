@@ -27,8 +27,10 @@ import {
 } from "resource:///org/gnome/Shell/Extensions/js/extensions/prefs.js";
 import { loadProfiles, serializeProfiles } from "./profile-store.js";
 import {
+  buildProfileDeleteCandidate,
   buildProfileEnableToggleCandidate,
   isProfileEnabledActive,
+  validateProfileSaveCandidate,
 } from "./prefs-profile-validation.js";
 import {
   ProfileEditorDialog,
@@ -151,14 +153,20 @@ export default class QuakeTerminalPreferences extends ExtensionPreferences {
         return;
       }
 
-      this._saveProfiles(settings, toggleResult.profiles);
+      this._saveProfiles(window, settings, toggleResult.profiles);
     });
 
     deleteButton.connect("clicked", () => {
-      this._saveProfiles(
-        settings,
-        profiles.filter((currentProfile) => currentProfile.id !== profile.id)
-      );
+      const deleteResult = buildProfileDeleteCandidate(profiles, profile.id, {
+        isShortcutAcceleratorValid: isShortcutAcceleratorStringValid,
+      });
+
+      if (!deleteResult.valid) {
+        this._showValidationError(window, deleteResult.errors);
+        return;
+      }
+
+      this._saveProfiles(window, settings, deleteResult.profiles);
     });
 
     row.connect("activated", () => {
@@ -200,7 +208,7 @@ export default class QuakeTerminalPreferences extends ExtensionPreferences {
         nextProfiles.push(savedProfile);
       }
 
-      this._saveProfiles(settings, nextProfiles);
+      this._saveProfiles(window, settings, nextProfiles);
     });
 
     dialog.present();
@@ -228,14 +236,25 @@ export default class QuakeTerminalPreferences extends ExtensionPreferences {
   }
 
   /**
-   * Persists profiles to GSettings through the profile store serializer.
+   * Validates and persists profiles to GSettings through the profile store serializer.
    *
+   * @param {Adw.PreferencesWindow} window - Parent preferences window.
    * @param {Gio.Settings} settings - Extension settings.
    * @param {object[]} profiles - Profiles to save.
-   * @returns {void}
+   * @returns {boolean} Whether the candidate was written.
    */
-  _saveProfiles(settings, profiles) {
-    settings.set_string("profiles", serializeProfiles(profiles));
+  _saveProfiles(window, settings, profiles) {
+    const saveResult = validateProfileSaveCandidate(profiles, {
+      isShortcutAcceleratorValid: isShortcutAcceleratorStringValid,
+    });
+
+    if (!saveResult.shouldWrite) {
+      this._showValidationError(window, saveResult.errors);
+      return false;
+    }
+
+    settings.set_string("profiles", serializeProfiles(saveResult.profiles));
+    return true;
   }
 
   /**

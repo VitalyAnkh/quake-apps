@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2025-08-01 19:16+0300\n"
+"POT-Creation-Date: 2026-06-30 12:41+0800\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -17,222 +17,576 @@ msgstr ""
 "Content-Type: text/plain; charset=CHARSET\n"
 "Content-Transfer-Encoding: 8bit\n"
 
-#: ../src/extension.js:68
-msgid "Select an application in Quake Terminal preferences."
+#: src/prefs.js:53
+msgid "Quake Profiles"
 msgstr ""
 
-#: ../src/prefs.js:164
-msgid "Quake Terminal Settings"
+#: src/prefs.js:57
+msgid "Profiles"
 msgstr ""
 
-#: ../src/prefs.js:168
-msgid "Application"
+#: src/prefs.js:112
+msgid "Application not found"
 msgstr ""
 
-#: ../src/prefs.js:181
-msgid "Terminal Application"
+#: src/prefs.js:115
+msgid "No shortcut"
 msgstr ""
 
-#: ../src/prefs.js:267
-msgid "Launch Options"
+#: src/prefs.js:227 src/prefs-profile-dialog.js:825
+msgid "Invalid Profile"
 msgstr ""
 
-#: ../src/prefs.js:269
-msgid ""
-"Optional command-line arguments to customize how the terminal starts for "
-"this application. For example: -o font_size=18"
+#: src/prefs.js:231 src/prefs-profile-dialog.js:829
+msgid "Close"
 msgstr ""
 
-#: ../src/prefs.js:341
-msgid "General"
+#: src/prefs.js:267
+msgid "No profiles configured"
 msgstr ""
 
-#: ../src/prefs.js:349
-msgid "Toggle Shortcut"
+#: src/prefs.js:268
+msgid "Add a profile to bind an application and shortcut."
 msgstr ""
 
-#: ../src/prefs.js:350
-#: ../src/schemas/org.gnome.shell.extensions.quake-terminal.gschema.xml:12
-msgid "Shortcut to activate the terminal application"
+#: src/prefs.js:283 src/prefs-profile-dialog.js:372
+#: src/prefs-profile-dialog.js:390
+msgid "Add Profile"
 msgstr ""
 
-#: ../src/prefs.js:354
-msgid "Select a shortcut"
+#: src/prefs.js:284
+msgid "Create a new application shortcut profile"
 msgstr ""
 
-#: ../src/prefs.js:368
-msgid "Enter new shortcut to toggle Quake Terminal"
+#: src/prefs-profile-dialog.js:39
+msgid "Left"
 msgstr ""
 
-#: ../src/prefs.js:378
+#: src/prefs-profile-dialog.js:40
+msgid "Right"
+msgstr ""
+
+#: src/prefs-profile-dialog.js:41
+msgid "Center"
+msgstr ""
+
+#: src/prefs-profile-dialog.js:45
+msgid "Selected Display"
+msgstr ""
+
+#: src/prefs-profile-dialog.js:46
+msgid "Current Display"
+msgstr ""
+
+#: src/prefs-profile-dialog.js:47
+msgid "Primary Display"
+msgstr ""
+
+#: src/prefs-profile-dialog.js:48
+msgid "Leftmost Display"
+msgstr ""
+
+#: src/prefs-profile-dialog.js:49
+msgid "Center Display"
+msgstr ""
+
+#: src/prefs-profile-dialog.js:50
+msgid "Rightmost Display"
+msgstr ""
+
+#: src/prefs-profile-dialog.js:163
+msgid "Each profile must use a different application."
+msgstr ""
+
+#: src/prefs-profile-dialog.js:164
+msgid "Each profile must use a different shortcut."
+msgstr ""
+
+#: src/prefs-profile-dialog.js:165
+msgid "Choose an application for every profile."
+msgstr ""
+
+#: src/prefs-profile-dialog.js:166
+msgid "Choose a shortcut for every profile."
+msgstr ""
+
+#: src/prefs-profile-dialog.js:167
+msgid "Profile data is missing an internal identifier."
+msgstr ""
+
+#: src/prefs-profile-dialog.js:170
+msgid "Profile data contains duplicate internal identifiers."
+msgstr ""
+
+#: src/prefs-profile-dialog.js:175
+msgid "Profile enabled state is invalid; edit the profile before toggling it."
+msgstr ""
+
+#: src/prefs-profile-dialog.js:178
+msgid "Profile data contains an invalid field value."
+msgstr ""
+
+#: src/prefs-profile-dialog.js:179
+msgid "Too many profiles are configured."
+msgstr ""
+
+#: src/prefs-profile-dialog.js:180
+msgid "Profile data contains an invalid profile entry."
+msgstr ""
+
+#: src/prefs-profile-dialog.js:181
+msgid "Profile data must be a list."
+msgstr ""
+
+#: src/prefs-profile-dialog.js:182
+msgid "Choose a valid keyboard shortcut."
+msgstr ""
+
+#: src/prefs-profile-dialog.js:196
+msgid "Profile validation failed"
+msgstr ""
+
+#: src/prefs-profile-dialog.js:238
+msgid "Enter new shortcut for this profile"
+msgstr ""
+
+#: src/prefs-profile-dialog.js:246
 msgid "Set Shortcut"
 msgstr ""
 
-#: ../src/prefs.js:430
-#: ../src/schemas/org.gnome.shell.extensions.quake-terminal.gschema.xml:47
-msgid "Auto Hide Terminal"
+#: src/prefs-profile-dialog.js:303 src/prefs-profile-dialog.js:313
+#: src/prefs-profile-dialog.js:413
+msgid "Select Application"
 msgstr ""
 
-#: ../src/prefs.js:432
-#: ../src/schemas/org.gnome.shell.extensions.quake-terminal.gschema.xml:48
-msgid "When enabled, this hides the Terminal window when it loses focus"
+#: src/prefs-profile-dialog.js:372 src/prefs-profile-dialog.js:390
+msgid "Edit Profile"
 msgstr ""
 
-#: ../src/prefs.js:446
-#: ../src/schemas/org.gnome.shell.extensions.quake-terminal.gschema.xml:32
+#: src/prefs-profile-dialog.js:408 src/prefs-profile-dialog.js:412
+msgid "Application"
+msgstr ""
+
+#: src/prefs-profile-dialog.js:422
+msgid "Shortcut"
+msgstr ""
+
+#: src/prefs-profile-dialog.js:423
+msgid "Shortcut to activate this profile"
+msgstr ""
+
+#: src/prefs-profile-dialog.js:428
+msgid "Select a shortcut"
+msgstr ""
+
+#: src/prefs-profile-dialog.js:454
+msgid "Window"
+msgstr ""
+
+#: src/prefs-profile-dialog.js:459
+msgid "Vertical Size"
+msgstr ""
+
+#: src/prefs-profile-dialog.js:460
+msgid "Window height as a percentage of the display"
+msgstr ""
+
+#: src/prefs-profile-dialog.js:469
+msgid "Horizontal Size"
+msgstr ""
+
+#: src/prefs-profile-dialog.js:470
+msgid "Window width as a percentage of the display"
+msgstr ""
+
+#: src/prefs-profile-dialog.js:482
+msgid "Animation Time"
+msgstr ""
+
+#: src/prefs-profile-dialog.js:483
+#: src/schemas/org.gnome.shell.extensions.quake-terminal.gschema.xml:73
+msgid "Duration of the dropdown animation in milliseconds"
+msgstr ""
+
+#: src/prefs-profile-dialog.js:492
+msgid "Auto Hide"
+msgstr ""
+
+#: src/prefs-profile-dialog.js:493
+msgid "Hide the window when it loses focus"
+msgstr ""
+
+#: src/prefs-profile-dialog.js:499
+#: src/schemas/org.gnome.shell.extensions.quake-terminal.gschema.xml:67
+msgid "Always On Top"
+msgstr ""
+
+#: src/prefs-profile-dialog.js:500
+msgid "Show above other non-topmost windows"
+msgstr ""
+
+#: src/prefs-profile-dialog.js:506
+msgid "Hide In Overview and Alt-Tab"
+msgstr ""
+
+#: src/prefs-profile-dialog.js:507
+msgid "Do not show this window in overview mode or Alt+Tab"
+msgstr ""
+
+#: src/prefs-profile-dialog.js:523
+msgid "Advanced"
+msgstr ""
+
+#: src/prefs-profile-dialog.js:527
+msgid "Launch Options"
+msgstr ""
+
+#: src/prefs-profile-dialog.js:543 src/prefs-profile-dialog.js:547
+msgid "Save Profile"
+msgstr ""
+
+#: src/prefs-profile-dialog.js:548
+msgid "Validate and store this profile"
+msgstr ""
+
+#: src/prefs-profile-dialog.js:642
+msgid "Horizontal Alignment"
+msgstr ""
+
+#: src/prefs-profile-dialog.js:643
+msgid "Control the horizontal window position"
+msgstr ""
+
+#: src/prefs-profile-dialog.js:673
+msgid "Monitor Mode"
+msgstr ""
+
+#: src/prefs-profile-dialog.js:674
+msgid "Choose how this profile selects a display"
+msgstr ""
+
+#: src/prefs-profile-dialog.js:706
+msgid "Display 1"
+msgstr ""
+
+#: src/prefs-profile-dialog.js:724 src/prefs-profile-dialog.js:905
+#: src/schemas/org.gnome.shell.extensions.quake-terminal.gschema.xml:57
+msgid "Display"
+msgstr ""
+
+#: src/prefs-profile-dialog.js:725
+msgid "Display used when monitor mode is Selected Display"
+msgstr ""
+
+#: src/prefs-profile-dialog.js:919
+msgid "Unknown Application"
+msgstr ""
+
+#: src/schemas/org.gnome.shell.extensions.quake-terminal.gschema.xml:6
+msgid "Terminal App"
+msgstr ""
+
+#: src/schemas/org.gnome.shell.extensions.quake-terminal.gschema.xml:7
+msgid ""
+"The application path used as a reference when initializing a new terminal"
+msgstr ""
+
+#: src/schemas/org.gnome.shell.extensions.quake-terminal.gschema.xml:11
+msgid "Toggle Terminal"
+msgstr ""
+
+#: src/schemas/org.gnome.shell.extensions.quake-terminal.gschema.xml:12
+msgid "Shortcut to activate the terminal application"
+msgstr ""
+
+#: src/schemas/org.gnome.shell.extensions.quake-terminal.gschema.xml:16
+msgid "Terminal Vertical Size"
+msgstr ""
+
+#: src/schemas/org.gnome.shell.extensions.quake-terminal.gschema.xml:17
+msgid "Specify the vertical size of the terminal in percentage"
+msgstr ""
+
+#: src/schemas/org.gnome.shell.extensions.quake-terminal.gschema.xml:21
+msgid "Terminal Horizontal Size"
+msgstr ""
+
+#: src/schemas/org.gnome.shell.extensions.quake-terminal.gschema.xml:22
+msgid "Specify the horizontal size of the terminal in percentage"
+msgstr ""
+
+#: src/schemas/org.gnome.shell.extensions.quake-terminal.gschema.xml:27
+msgid "Terminal Horizontal Alignment"
+msgstr ""
+
+#: src/schemas/org.gnome.shell.extensions.quake-terminal.gschema.xml:28
+msgid "Control the value for horizontal alignment"
+msgstr ""
+
+#: src/schemas/org.gnome.shell.extensions.quake-terminal.gschema.xml:32
 msgid "Show on the current Display"
 msgstr ""
 
-#: ../src/prefs.js:448
-#: ../src/schemas/org.gnome.shell.extensions.quake-terminal.gschema.xml:33
+#: src/schemas/org.gnome.shell.extensions.quake-terminal.gschema.xml:33
 msgid ""
 "When enabled, the Terminal will be shown on the Display that currently has "
 "the mouse pointer"
 msgstr ""
 
-#: ../src/prefs.js:462
-#: ../src/schemas/org.gnome.shell.extensions.quake-terminal.gschema.xml:37
+#: src/schemas/org.gnome.shell.extensions.quake-terminal.gschema.xml:37
 msgid "Show on the primary Display"
 msgstr ""
 
-#: ../src/prefs.js:464
-#: ../src/schemas/org.gnome.shell.extensions.quake-terminal.gschema.xml:38
+#: src/schemas/org.gnome.shell.extensions.quake-terminal.gschema.xml:38
 msgid ""
 "When enabled, the Terminal will be shown on the Display set as Primary in "
 "Gnome Display settings"
 msgstr ""
 
-#: ../src/prefs.js:493
-#: ../src/schemas/org.gnome.shell.extensions.quake-terminal.gschema.xml:42
-msgid "Display"
+#: src/schemas/org.gnome.shell.extensions.quake-terminal.gschema.xml:42
+msgid "Show on the leftmost Display"
 msgstr ""
 
-#: ../src/prefs.js:494
-msgid "Which display should the terminal be rendered on"
+#: src/schemas/org.gnome.shell.extensions.quake-terminal.gschema.xml:43
+msgid ""
+"When enabled, the Terminal will be shown on the leftmost Display based on "
+"its physical position"
 msgstr ""
 
-#: ../src/prefs.js:545
-msgid "Animation Time"
+#: src/schemas/org.gnome.shell.extensions.quake-terminal.gschema.xml:47
+msgid "Show on the center Display"
 msgstr ""
 
-#: ../src/prefs.js:546
-#: ../src/schemas/org.gnome.shell.extensions.quake-terminal.gschema.xml:58
-msgid "Duration of the dropdown animation in milliseconds"
+#: src/schemas/org.gnome.shell.extensions.quake-terminal.gschema.xml:48
+msgid ""
+"When enabled, the Terminal will be shown on the center Display based on its "
+"physical position"
 msgstr ""
 
-#: ../src/prefs.js:564
-msgid "Position"
+#: src/schemas/org.gnome.shell.extensions.quake-terminal.gschema.xml:52
+msgid "Show on the rightmost Display"
 msgstr ""
 
-#: ../src/prefs.js:571
-msgid "Vertical Size"
+#: src/schemas/org.gnome.shell.extensions.quake-terminal.gschema.xml:53
+msgid ""
+"When enabled, the Terminal will be shown on the rightmost Display based on "
+"its physical position"
 msgstr ""
 
-#: ../src/prefs.js:572
-msgid "Terminal vertical distance as a percentage"
+#: src/schemas/org.gnome.shell.extensions.quake-terminal.gschema.xml:58
+msgid "Specify the display where the terminal should be rendered"
 msgstr ""
 
-#: ../src/prefs.js:591
-msgid "Horizontal Size"
+#: src/schemas/org.gnome.shell.extensions.quake-terminal.gschema.xml:62
+msgid "Auto Hide Terminal"
 msgstr ""
 
-#: ../src/prefs.js:592
-msgid "Terminal horizontal distance as a percentage"
+#: src/schemas/org.gnome.shell.extensions.quake-terminal.gschema.xml:63
+msgid "When enabled, this hides the Terminal window when it loses focus"
 msgstr ""
 
-#: ../src/prefs.js:614
-msgid "Left"
-msgstr ""
-
-#: ../src/prefs.js:614
-msgid "Right"
-msgstr ""
-
-#: ../src/prefs.js:614
-msgid "Center"
-msgstr ""
-
-#: ../src/prefs.js:621
-msgid "Horizontal Alignment"
-msgstr ""
-
-#: ../src/prefs.js:622
-#: ../src/schemas/org.gnome.shell.extensions.quake-terminal.gschema.xml:28
-msgid "Control the value for horizontal alignment"
-msgstr ""
-
-#: ../src/prefs.js:640
-#: ../src/schemas/org.gnome.shell.extensions.quake-terminal.gschema.xml:52
-msgid "Always On Top"
-msgstr ""
-
-#: ../src/prefs.js:642
-#: ../src/schemas/org.gnome.shell.extensions.quake-terminal.gschema.xml:53
+#: src/schemas/org.gnome.shell.extensions.quake-terminal.gschema.xml:68
 msgid ""
 "When enabled, terminal window will appear on top of all other non-topmost "
 "windows"
 msgstr ""
 
-#: ../src/prefs.js:656
-msgid "Hide In Certain Modes"
+#: src/schemas/org.gnome.shell.extensions.quake-terminal.gschema.xml:72
+msgid "Animation time"
 msgstr ""
 
-#: ../src/prefs.js:658
-#: ../src/schemas/org.gnome.shell.extensions.quake-terminal.gschema.xml:63
+#: src/schemas/org.gnome.shell.extensions.quake-terminal.gschema.xml:77
+msgid "Hide terminal window in certain modes"
+msgstr ""
+
+#: src/schemas/org.gnome.shell.extensions.quake-terminal.gschema.xml:78
 msgid ""
 "When enabled, the terminal window will not appear in overview mode or when "
 "using Alt+Tab."
 msgstr ""
 
-#: ../src/schemas/org.gnome.shell.extensions.quake-terminal.gschema.xml:6
-msgid "Terminal App"
+#: src/schemas/org.gnome.shell.extensions.quake-terminal.gschema.xml:82
+msgid "Terminal Profiles"
 msgstr ""
 
-#: ../src/schemas/org.gnome.shell.extensions.quake-terminal.gschema.xml:7
+#: src/schemas/org.gnome.shell.extensions.quake-terminal.gschema.xml:83
+msgid "JSON serialized list of terminal profiles managed by the extension"
+msgstr ""
+
+#: src/schemas/org.gnome.shell.extensions.quake-terminal.gschema.xml:87
+msgid "Profile Shortcut Slot 0"
+msgstr ""
+
+#: src/schemas/org.gnome.shell.extensions.quake-terminal.gschema.xml:88
+msgid "Internal keybinding slot 0 used for profile-specific terminal shortcuts"
+msgstr ""
+
+#: src/schemas/org.gnome.shell.extensions.quake-terminal.gschema.xml:92
+msgid "Profile Shortcut Slot 1"
+msgstr ""
+
+#: src/schemas/org.gnome.shell.extensions.quake-terminal.gschema.xml:93
+msgid "Internal keybinding slot 1 used for profile-specific terminal shortcuts"
+msgstr ""
+
+#: src/schemas/org.gnome.shell.extensions.quake-terminal.gschema.xml:97
+msgid "Profile Shortcut Slot 2"
+msgstr ""
+
+#: src/schemas/org.gnome.shell.extensions.quake-terminal.gschema.xml:98
+msgid "Internal keybinding slot 2 used for profile-specific terminal shortcuts"
+msgstr ""
+
+#: src/schemas/org.gnome.shell.extensions.quake-terminal.gschema.xml:102
+msgid "Profile Shortcut Slot 3"
+msgstr ""
+
+#: src/schemas/org.gnome.shell.extensions.quake-terminal.gschema.xml:103
+msgid "Internal keybinding slot 3 used for profile-specific terminal shortcuts"
+msgstr ""
+
+#: src/schemas/org.gnome.shell.extensions.quake-terminal.gschema.xml:107
+msgid "Profile Shortcut Slot 4"
+msgstr ""
+
+#: src/schemas/org.gnome.shell.extensions.quake-terminal.gschema.xml:108
+msgid "Internal keybinding slot 4 used for profile-specific terminal shortcuts"
+msgstr ""
+
+#: src/schemas/org.gnome.shell.extensions.quake-terminal.gschema.xml:112
+msgid "Profile Shortcut Slot 5"
+msgstr ""
+
+#: src/schemas/org.gnome.shell.extensions.quake-terminal.gschema.xml:113
+msgid "Internal keybinding slot 5 used for profile-specific terminal shortcuts"
+msgstr ""
+
+#: src/schemas/org.gnome.shell.extensions.quake-terminal.gschema.xml:117
+msgid "Profile Shortcut Slot 6"
+msgstr ""
+
+#: src/schemas/org.gnome.shell.extensions.quake-terminal.gschema.xml:118
+msgid "Internal keybinding slot 6 used for profile-specific terminal shortcuts"
+msgstr ""
+
+#: src/schemas/org.gnome.shell.extensions.quake-terminal.gschema.xml:122
+msgid "Profile Shortcut Slot 7"
+msgstr ""
+
+#: src/schemas/org.gnome.shell.extensions.quake-terminal.gschema.xml:123
+msgid "Internal keybinding slot 7 used for profile-specific terminal shortcuts"
+msgstr ""
+
+#: src/schemas/org.gnome.shell.extensions.quake-terminal.gschema.xml:127
+msgid "Profile Shortcut Slot 8"
+msgstr ""
+
+#: src/schemas/org.gnome.shell.extensions.quake-terminal.gschema.xml:128
+msgid "Internal keybinding slot 8 used for profile-specific terminal shortcuts"
+msgstr ""
+
+#: src/schemas/org.gnome.shell.extensions.quake-terminal.gschema.xml:132
+msgid "Profile Shortcut Slot 9"
+msgstr ""
+
+#: src/schemas/org.gnome.shell.extensions.quake-terminal.gschema.xml:133
+msgid "Internal keybinding slot 9 used for profile-specific terminal shortcuts"
+msgstr ""
+
+#: src/schemas/org.gnome.shell.extensions.quake-terminal.gschema.xml:137
+msgid "Profile Shortcut Slot 10"
+msgstr ""
+
+#: src/schemas/org.gnome.shell.extensions.quake-terminal.gschema.xml:138
 msgid ""
-"The application path used as a reference when initializing a new terminal"
+"Internal keybinding slot 10 used for profile-specific terminal shortcuts"
 msgstr ""
 
-#: ../src/schemas/org.gnome.shell.extensions.quake-terminal.gschema.xml:11
-msgid "Toggle Terminal"
+#: src/schemas/org.gnome.shell.extensions.quake-terminal.gschema.xml:142
+msgid "Profile Shortcut Slot 11"
 msgstr ""
 
-#: ../src/schemas/org.gnome.shell.extensions.quake-terminal.gschema.xml:16
-msgid "Terminal Vertical Size"
+#: src/schemas/org.gnome.shell.extensions.quake-terminal.gschema.xml:143
+msgid ""
+"Internal keybinding slot 11 used for profile-specific terminal shortcuts"
 msgstr ""
 
-#: ../src/schemas/org.gnome.shell.extensions.quake-terminal.gschema.xml:17
-msgid "Specify the vertical size of the terminal in percentage"
+#: src/schemas/org.gnome.shell.extensions.quake-terminal.gschema.xml:147
+msgid "Profile Shortcut Slot 12"
 msgstr ""
 
-#: ../src/schemas/org.gnome.shell.extensions.quake-terminal.gschema.xml:21
-msgid "Terminal Horizontal Size"
+#: src/schemas/org.gnome.shell.extensions.quake-terminal.gschema.xml:148
+msgid ""
+"Internal keybinding slot 12 used for profile-specific terminal shortcuts"
 msgstr ""
 
-#: ../src/schemas/org.gnome.shell.extensions.quake-terminal.gschema.xml:22
-msgid "Specify the horizontal size of the terminal in percentage"
+#: src/schemas/org.gnome.shell.extensions.quake-terminal.gschema.xml:152
+msgid "Profile Shortcut Slot 13"
 msgstr ""
 
-#: ../src/schemas/org.gnome.shell.extensions.quake-terminal.gschema.xml:27
-msgid "Terminal Horizontal Alignment"
+#: src/schemas/org.gnome.shell.extensions.quake-terminal.gschema.xml:153
+msgid ""
+"Internal keybinding slot 13 used for profile-specific terminal shortcuts"
 msgstr ""
 
-#: ../src/schemas/org.gnome.shell.extensions.quake-terminal.gschema.xml:43
-msgid "Specify the display where the terminal should be rendered"
+#: src/schemas/org.gnome.shell.extensions.quake-terminal.gschema.xml:157
+msgid "Profile Shortcut Slot 14"
 msgstr ""
 
-#: ../src/schemas/org.gnome.shell.extensions.quake-terminal.gschema.xml:57
-msgid "Animation time"
+#: src/schemas/org.gnome.shell.extensions.quake-terminal.gschema.xml:158
+msgid ""
+"Internal keybinding slot 14 used for profile-specific terminal shortcuts"
 msgstr ""
 
-#: ../src/schemas/org.gnome.shell.extensions.quake-terminal.gschema.xml:62
-msgid "Hide terminal window in certain modes"
+#: src/schemas/org.gnome.shell.extensions.quake-terminal.gschema.xml:162
+msgid "Profile Shortcut Slot 15"
 msgstr ""
 
-#: ../src/schemas/org.gnome.shell.extensions.quake-terminal.gschema.xml:67
+#: src/schemas/org.gnome.shell.extensions.quake-terminal.gschema.xml:163
+msgid ""
+"Internal keybinding slot 15 used for profile-specific terminal shortcuts"
+msgstr ""
+
+#: src/schemas/org.gnome.shell.extensions.quake-terminal.gschema.xml:167
+msgid "Profile Shortcut Slot 16"
+msgstr ""
+
+#: src/schemas/org.gnome.shell.extensions.quake-terminal.gschema.xml:168
+msgid ""
+"Internal keybinding slot 16 used for profile-specific terminal shortcuts"
+msgstr ""
+
+#: src/schemas/org.gnome.shell.extensions.quake-terminal.gschema.xml:172
+msgid "Profile Shortcut Slot 17"
+msgstr ""
+
+#: src/schemas/org.gnome.shell.extensions.quake-terminal.gschema.xml:173
+msgid ""
+"Internal keybinding slot 17 used for profile-specific terminal shortcuts"
+msgstr ""
+
+#: src/schemas/org.gnome.shell.extensions.quake-terminal.gschema.xml:177
+msgid "Profile Shortcut Slot 18"
+msgstr ""
+
+#: src/schemas/org.gnome.shell.extensions.quake-terminal.gschema.xml:178
+msgid ""
+"Internal keybinding slot 18 used for profile-specific terminal shortcuts"
+msgstr ""
+
+#: src/schemas/org.gnome.shell.extensions.quake-terminal.gschema.xml:182
+msgid "Profile Shortcut Slot 19"
+msgstr ""
+
+#: src/schemas/org.gnome.shell.extensions.quake-terminal.gschema.xml:183
+msgid ""
+"Internal keybinding slot 19 used for profile-specific terminal shortcuts"
+msgstr ""
+
+#: src/schemas/org.gnome.shell.extensions.quake-terminal.gschema.xml:187
 msgid "Terminal launch arguments per application"
 msgstr ""
 
-#: ../src/schemas/org.gnome.shell.extensions.quake-terminal.gschema.xml:68
+#: src/schemas/org.gnome.shell.extensions.quake-terminal.gschema.xml:188
 msgid "Dictionary mapping application IDs to their terminal launch arguments"
 msgstr ""
