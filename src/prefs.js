@@ -25,11 +25,13 @@ import {
   ExtensionPreferences,
   gettext as _,
 } from "resource:///org/gnome/Shell/Extensions/js/extensions/prefs.js";
-import { loadProfiles, serializeProfiles } from "./profile-store.js";
+import { serializeProfiles } from "./profile-store.js";
 import {
-  buildProfileDeleteCandidate,
+  buildProfileDeleteCandidateByIndex,
   buildProfileEnableToggleCandidate,
+  buildProfileSaveCandidate,
   isProfileEnabledActive,
+  loadProfilesForPreferences,
   validateProfileSaveCandidate,
 } from "./prefs-profile-validation.js";
 import {
@@ -64,9 +66,23 @@ export default class QuakeTerminalPreferences extends ExtensionPreferences {
       profileRows.forEach((row) => profilesGroup.remove(row));
       profileRows = [];
 
-      const profiles = loadProfiles(settings.get_string("profiles"), {
-        warn: (message) => console.warn(message),
-      });
+      const loadResult = loadProfilesForPreferences(
+        settings.get_string("profiles"),
+        {
+          warn: (message) => console.warn(message),
+        }
+      );
+
+      if (!loadResult.validRaw) {
+        this._addProfileGroupRow(
+          profilesGroup,
+          profileRows,
+          this._createDamagedProfilesRow(loadResult.loadErrors)
+        );
+        return;
+      }
+
+      const profiles = loadResult.profiles;
 
       if (profiles.length === 0) {
         this._addProfileGroupRow(
@@ -76,11 +92,17 @@ export default class QuakeTerminalPreferences extends ExtensionPreferences {
         );
       }
 
-      profiles.forEach((profile) => {
+      profiles.forEach((profile, profileIndex) => {
         this._addProfileGroupRow(
           profilesGroup,
           profileRows,
-          this._createProfileRow(window, settings, profiles, profile)
+          this._createProfileRow(
+            window,
+            settings,
+            profiles,
+            profile,
+            profileIndex
+          )
         );
       });
 
@@ -105,9 +127,10 @@ export default class QuakeTerminalPreferences extends ExtensionPreferences {
    * @param {Gio.Settings} settings - Extension settings.
    * @param {object[]} profiles - Current profile list.
    * @param {object} profile - Profile represented by this row.
+   * @param {number} profileIndex - Zero-based profile row index.
    * @returns {Adw.ActionRow} Profile row.
    */
-  _createProfileRow(window, settings, profiles, profile) {
+  _createProfileRow(window, settings, profiles, profile, profileIndex) {
     const app = this._findApp(profile.appId);
     const title = app ? app.get_display_name() : _("Application not found");
     const row = new Adw.ActionRow({
@@ -157,9 +180,13 @@ export default class QuakeTerminalPreferences extends ExtensionPreferences {
     });
 
     deleteButton.connect("clicked", () => {
-      const deleteResult = buildProfileDeleteCandidate(profiles, profile.id, {
-        isShortcutAcceleratorValid: isShortcutAcceleratorStringValid,
-      });
+      const deleteResult = buildProfileDeleteCandidateByIndex(
+        profiles,
+        profileIndex,
+        {
+          isShortcutAcceleratorValid: isShortcutAcceleratorStringValid,
+        }
+      );
 
       if (!deleteResult.valid) {
         this._showValidationError(window, deleteResult.errors);
@@ -170,7 +197,13 @@ export default class QuakeTerminalPreferences extends ExtensionPreferences {
     });
 
     row.connect("activated", () => {
-      this._openProfileEditor(window, settings, profiles, profile);
+      this._openProfileEditor(
+        window,
+        settings,
+        profiles,
+        profile,
+        profileIndex
+      );
     });
 
     return row;
@@ -183,32 +216,50 @@ export default class QuakeTerminalPreferences extends ExtensionPreferences {
    * @param {Gio.Settings} settings - Extension settings.
    * @param {object[]} profiles - Current profile list.
    * @param {object | null} profile - Existing profile or null for a new one.
+   * @param {number | null} [profileIndex] - Original profile row index.
    * @returns {void}
    */
-  _openProfileEditor(window, settings, profiles, profile) {
+  _openProfileEditor(window, settings, profiles, profile, profileIndex = null) {
     const dialog = new ProfileEditorDialog({
       parent: window,
       existingProfiles: profiles,
       profile,
+      originalIndex: profileIndex,
     });
 
     dialog.connect("profile-saved", (_source, savedProfileJson) => {
       const savedProfile = JSON.parse(savedProfileJson);
-      let replaced = false;
-      const nextProfiles = profiles.map((currentProfile) => {
-        if (currentProfile.id !== savedProfile.id) {
-          return currentProfile;
+      const loadResult = loadProfilesForPreferences(
+        settings.get_string("profiles"),
+        {
+          warn: (message) => console.warn(message),
         }
+      );
 
-        replaced = true;
-        return savedProfile;
-      });
-
-      if (!replaced) {
-        nextProfiles.push(savedProfile);
+      if (!loadResult.validRaw) {
+        this._showValidationError(window, loadResult.loadErrors);
+        return;
       }
 
-      this._saveProfiles(window, settings, nextProfiles);
+      const saveResult = buildProfileSaveCandidate(
+        loadResult.profiles,
+        savedProfile,
+        {
+          isNew: profile === null,
+          originalIndex: profileIndex,
+          originalId: profile?.id ?? null,
+          validationOptions: {
+            isShortcutAcceleratorValid: isShortcutAcceleratorStringValid,
+          },
+        }
+      );
+
+      if (!saveResult.valid) {
+        this._showValidationError(window, saveResult.errors);
+        return;
+      }
+
+      this._saveProfiles(window, settings, saveResult.profiles);
     });
 
     dialog.present();
@@ -244,6 +295,18 @@ export default class QuakeTerminalPreferences extends ExtensionPreferences {
    * @returns {boolean} Whether the candidate was written.
    */
   _saveProfiles(window, settings, profiles) {
+    const loadResult = loadProfilesForPreferences(
+      settings.get_string("profiles"),
+      {
+        warn: (message) => console.warn(message),
+      }
+    );
+
+    if (!loadResult.validRaw) {
+      this._showValidationError(window, loadResult.loadErrors);
+      return false;
+    }
+
     const saveResult = validateProfileSaveCandidate(profiles, {
       isShortcutAcceleratorValid: isShortcutAcceleratorStringValid,
     });
@@ -266,6 +329,20 @@ export default class QuakeTerminalPreferences extends ExtensionPreferences {
     return new Adw.ActionRow({
       title: _("No profiles configured"),
       subtitle: _("Add a profile to bind an application and shortcut."),
+      sensitive: false,
+    });
+  }
+
+  /**
+   * Creates an inert damaged-state row for raw profile storage load failures.
+   *
+   * @param {object[]} loadErrors - Raw load diagnostics.
+   * @returns {Adw.ActionRow} Damaged-state row.
+   */
+  _createDamagedProfilesRow(loadErrors) {
+    return new Adw.ActionRow({
+      title: _("Profiles data could not be loaded"),
+      subtitle: getProfileValidationErrorBody(loadErrors),
       sensitive: false,
     });
   }

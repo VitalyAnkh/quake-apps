@@ -18,6 +18,7 @@
  * If this extension breaks your desktop you get to keep all of the pieces...
  */
 
+import { createProfileId, normalizeProfile } from "./profile-store.js";
 import { validateProfiles } from "./profile-validation.js";
 
 /**
@@ -28,6 +29,13 @@ import { validateProfiles } from "./profile-validation.js";
  * @typedef {object} ProfilePreferencesValidationOptions
  * @property {(shortcut: string) => boolean} [isShortcutAcceleratorValid] -
  *   Optional shortcut syntax validator supplied by the GJS preferences UI.
+ */
+
+/**
+ * @typedef {object} ProfilePreferencesLoadResult
+ * @property {object[]} profiles - Normalized profiles when raw storage is usable.
+ * @property {ProfileValidationError[]} loadErrors - Raw storage load diagnostics.
+ * @property {boolean} validRaw - Whether raw storage was parseable as a list.
  */
 
 /**
@@ -49,11 +57,60 @@ export function isProfileEnabledActive(profile) {
  */
 export function normalizeProfileForPreferencesEdit(profile) {
   const editableProfile = JSON.parse(JSON.stringify(profile));
+  const editableId = isNonEmptyString(editableProfile.id)
+    ? editableProfile.id
+    : createProfileId();
 
   return {
     ...editableProfile,
+    id: editableId,
     enabled: isProfileEnabledActive(editableProfile),
   };
+}
+
+/**
+ * Loads profiles for preferences while distinguishing empty lists from damaged raw storage.
+ *
+ * @param {string} rawJson - Raw JSON string from GSettings.
+ * @param {{ warn?: (message: string) => void }} [options] - Diagnostics hooks.
+ * @returns {ProfilePreferencesLoadResult} Preferences load result.
+ */
+export function loadProfilesForPreferences(rawJson, options = {}) {
+  if (!rawJson) {
+    return createProfilePreferencesLoadResult([]);
+  }
+
+  let parsed;
+
+  try {
+    parsed = JSON.parse(rawJson);
+  } catch (error) {
+    options.warn?.(`Invalid profiles JSON: ${error.message}`);
+
+    return createProfilePreferencesLoadFailure(
+      createValidationError({
+        code: "invalid-profiles-json",
+        scope: "profiles",
+        value: rawJson,
+      })
+    );
+  }
+
+  if (!Array.isArray(parsed)) {
+    options.warn?.("Invalid profiles JSON: expected an array");
+
+    return createProfilePreferencesLoadFailure(
+      createValidationError({
+        code: "invalid-profiles",
+        scope: "profiles",
+        value: parsed,
+      })
+    );
+  }
+
+  return createProfilePreferencesLoadResult(
+    parsed.map((profile) => normalizeProfile(profile))
+  );
 }
 
 /**
@@ -75,6 +132,43 @@ export function buildProfileDeleteCandidate(profiles, profileId, options = {}) {
     return {
       valid: false,
       profiles,
+      errors: nextValidation.errors,
+    };
+  }
+
+  return {
+    valid: true,
+    profiles: nextProfiles,
+    errors: [],
+  };
+}
+
+/**
+ * Builds and validates the profile list that would be saved by deleting one row.
+ *
+ * Deleting by index keeps damaged rows with identical or missing ids distinct.
+ * The candidate list is returned even when validation fails so callers and tests
+ * can inspect the exact one-row deletion without writing invalid preferences.
+ *
+ * @param {object[]} profiles - Current profiles.
+ * @param {number} profileIndex - Zero-based row index to delete.
+ * @param {ProfilePreferencesValidationOptions} [options] - Validation hooks.
+ * @returns {{ valid: boolean, profiles: object[], errors: ProfileValidationError[] }} Candidate result.
+ */
+export function buildProfileDeleteCandidateByIndex(
+  profiles,
+  profileIndex,
+  options = {}
+) {
+  const nextProfiles = profiles.filter(
+    (_profile, currentIndex) => currentIndex !== profileIndex
+  );
+  const nextValidation = validateProfilePreferences(nextProfiles, options);
+
+  if (!nextValidation.valid) {
+    return {
+      valid: false,
+      profiles: nextProfiles,
       errors: nextValidation.errors,
     };
   }
@@ -136,6 +230,59 @@ export function buildProfileEnableToggleCandidate(
 
   return {
     valid: true,
+    profiles: nextProfiles,
+    errors: [],
+  };
+}
+
+/**
+ * Builds and validates the profile list that would be saved from the editor.
+ *
+ * Existing edits prefer the original row index because damaged source rows may
+ * not have a usable id. If the row index is no longer available, valid ids are
+ * used as a fallback merge key. New profiles append to the latest list.
+ *
+ * @param {object[]} profiles - Latest profiles.
+ * @param {object} savedProfile - Profile emitted by the editor.
+ * @param {object} params - Merge parameters.
+ * @param {boolean} params.isNew - Whether the editor is adding a new profile.
+ * @param {number | null} [params.originalIndex] - Original row index for edits.
+ * @param {string | null} [params.originalId] - Original profile id for fallback merge.
+ * @param {ProfilePreferencesValidationOptions} [params.validationOptions] - Validation hooks.
+ * @returns {{ valid: boolean, shouldWrite: boolean, profiles: object[], errors: ProfileValidationError[] }} Candidate result.
+ */
+export function buildProfileSaveCandidate(
+  profiles,
+  savedProfile,
+  {
+    isNew,
+    originalIndex = null,
+    originalId = null,
+    validationOptions = {},
+  } = {}
+) {
+  const nextProfiles = buildMergedProfileList(profiles, savedProfile, {
+    isNew,
+    originalIndex,
+    originalId,
+  });
+  const validation = validateProfilePreferences(
+    nextProfiles,
+    validationOptions
+  );
+
+  if (!validation.valid) {
+    return {
+      valid: false,
+      shouldWrite: false,
+      profiles: nextProfiles,
+      errors: validation.errors,
+    };
+  }
+
+  return {
+    valid: true,
+    shouldWrite: true,
     profiles: nextProfiles,
     errors: [],
   };
@@ -251,6 +398,101 @@ function appendShortcutAcceleratorErrors(
       })
     );
   }
+}
+
+/**
+ * Creates a successful raw preferences load result.
+ *
+ * @param {object[]} profiles - Normalized profiles.
+ * @returns {ProfilePreferencesLoadResult} Load result.
+ */
+function createProfilePreferencesLoadResult(profiles) {
+  return {
+    profiles,
+    loadErrors: [],
+    validRaw: true,
+  };
+}
+
+/**
+ * Creates a failed raw preferences load result.
+ *
+ * @param {ProfileValidationError} error - Load diagnostic.
+ * @returns {ProfilePreferencesLoadResult} Load result.
+ */
+function createProfilePreferencesLoadFailure(error) {
+  return {
+    profiles: [],
+    loadErrors: [error],
+    validRaw: false,
+  };
+}
+
+/**
+ * Builds the editor save candidate before validation.
+ *
+ * @param {object[]} profiles - Latest profile list.
+ * @param {object} savedProfile - Saved profile.
+ * @param {object} params - Merge parameters.
+ * @param {boolean} params.isNew - Whether this is a new profile.
+ * @param {number | null} params.originalIndex - Original row index.
+ * @param {string | null} params.originalId - Original profile id.
+ * @returns {object[]} Merged profile list.
+ */
+function buildMergedProfileList(
+  profiles,
+  savedProfile,
+  { isNew, originalIndex, originalId }
+) {
+  if (isNew) {
+    return [...profiles, savedProfile];
+  }
+
+  if (isProfileIndexInRange(profiles, originalIndex)) {
+    return profiles.map((profile, currentIndex) =>
+      currentIndex === originalIndex ? savedProfile : profile
+    );
+  }
+
+  const mergeId =
+    getValidMergeId(originalId) ?? getValidMergeId(savedProfile.id);
+  const idMatchIndex =
+    mergeId === null
+      ? -1
+      : profiles.findIndex((profile) => profile.id === mergeId);
+
+  if (idMatchIndex === -1) {
+    return [...profiles, savedProfile];
+  }
+
+  return profiles.map((profile, currentIndex) =>
+    currentIndex === idMatchIndex ? savedProfile : profile
+  );
+}
+
+/**
+ * Checks whether a profile index still references the latest profile list.
+ *
+ * @param {object[]} profiles - Latest profile list.
+ * @param {number | null} profileIndex - Candidate profile index.
+ * @returns {boolean} Whether the index is in range.
+ */
+function isProfileIndexInRange(profiles, profileIndex) {
+  return (
+    Number.isInteger(profileIndex) &&
+    profileIndex >= 0 &&
+    profileIndex < profiles.length
+  );
+}
+
+/**
+ * Returns a usable merge id.
+ *
+ * @param {unknown} profileId - Candidate profile id.
+ * @returns {string | null} Valid merge id.
+ */
+function getValidMergeId(profileId) {
+  return isNonEmptyString(profileId) ? profileId : null;
 }
 
 /**

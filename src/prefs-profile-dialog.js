@@ -26,9 +26,9 @@ import Gtk from "gi://Gtk";
 import { gettext as _ } from "resource:///org/gnome/Shell/Extensions/js/extensions/prefs.js";
 import { createDefaultProfile, MONITOR_MODES } from "./profile-store.js";
 import {
+  buildProfileSaveCandidate,
   formatProfileValidationErrors,
   normalizeProfileForPreferencesEdit,
-  validateProfilePreferences,
 } from "./prefs-profile-validation.js";
 
 const GioUnix = await import("gi://GioUnix")
@@ -179,6 +179,7 @@ export function createProfileValidationMessageMap() {
     ["too-many-profiles", _("Too many profiles are configured.")],
     ["invalid-profile", _("Profile data contains an invalid profile entry.")],
     ["invalid-profiles", _("Profile data must be a list.")],
+    ["invalid-profiles-json", _("Profile data is not valid JSON.")],
     ["invalid-shortcut-accelerator", _("Choose a valid keyboard shortcut.")],
   ]);
 }
@@ -362,8 +363,9 @@ export const ProfileEditorDialog = GObject.registerClass(
      * @param {Adw.PreferencesWindow | Gtk.Window} params.parent - Parent window.
      * @param {object[]} params.existingProfiles - Existing profile list.
      * @param {object | null} [params.profile] - Profile to edit, or null to add.
+     * @param {number | null} [params.originalIndex] - Original profile row index.
      */
-    _init({ parent, existingProfiles, profile = null }) {
+    _init({ parent, existingProfiles, profile = null, originalIndex = null }) {
       super._init({
         modal: true,
         transient_for: parent,
@@ -378,6 +380,9 @@ export const ProfileEditorDialog = GObject.registerClass(
       );
 
       this._existingProfiles = cloneProfiles(existingProfiles);
+      this._isNewProfile = profile === null;
+      this._originalIndex = originalIndex;
+      this._originalId = profile?.id ?? null;
       this._profile = profile
         ? normalizeProfileForPreferencesEdit(profile)
         : createDefaultProfile();
@@ -775,13 +780,21 @@ export const ProfileEditorDialog = GObject.registerClass(
     _saveProfile() {
       this._profile.launchArgs = this._launchArgsRow.text;
 
-      const nextProfiles = this._buildNextProfiles(this._profile);
-      const validation = validateProfilePreferences(nextProfiles, {
-        isShortcutAcceleratorValid: isShortcutAcceleratorStringValid,
-      });
+      const saveResult = buildProfileSaveCandidate(
+        this._existingProfiles,
+        this._profile,
+        {
+          isNew: this._isNewProfile,
+          originalIndex: this._originalIndex,
+          originalId: this._originalId,
+          validationOptions: {
+            isShortcutAcceleratorValid: isShortcutAcceleratorStringValid,
+          },
+        }
+      );
 
-      if (!validation.valid) {
-        this._showValidationError(validation.errors);
+      if (!saveResult.valid) {
+        this._showValidationError(saveResult.errors);
         return;
       }
 
@@ -796,21 +809,11 @@ export const ProfileEditorDialog = GObject.registerClass(
      * @returns {object[]} Full profile list candidate.
      */
     _buildNextProfiles(savedProfile) {
-      let replaced = false;
-      const nextProfiles = this._existingProfiles.map((existingProfile) => {
-        if (existingProfile.id !== savedProfile.id) {
-          return existingProfile;
-        }
-
-        replaced = true;
-        return savedProfile;
-      });
-
-      if (!replaced) {
-        nextProfiles.push(savedProfile);
-      }
-
-      return nextProfiles;
+      return buildProfileSaveCandidate(this._existingProfiles, savedProfile, {
+        isNew: this._isNewProfile,
+        originalIndex: this._originalIndex,
+        originalId: this._originalId,
+      }).profiles;
     }
 
     /**

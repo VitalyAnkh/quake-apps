@@ -3,6 +3,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { createDefaultProfile } from "../src/profile-store.js";
+import * as preferencesValidation from "../src/prefs-profile-validation.js";
 import {
   buildProfileDeleteCandidate,
   buildProfileEnableToggleCandidate,
@@ -198,5 +199,127 @@ describe("prefs-profile-validation", () => {
     );
     assert.equal(body.includes("duplicate-app"), false);
     assert.equal(body.includes("invalid-shortcut-accelerator"), false);
+  });
+
+  it("distinguishes an empty profile list from malformed stored JSON", () => {
+    const warnings = [];
+    const loadProfilesForPreferences =
+      preferencesValidation.loadProfilesForPreferences;
+
+    assert.equal(typeof loadProfilesForPreferences, "function");
+
+    const emptyResult = loadProfilesForPreferences("[]", {
+      warn: (message) => warnings.push(message),
+    });
+    const malformedResult = loadProfilesForPreferences("{not json", {
+      warn: (message) => warnings.push(message),
+    });
+
+    assert.deepEqual(emptyResult, {
+      profiles: [],
+      loadErrors: [],
+      validRaw: true,
+    });
+    assert.equal(malformedResult.validRaw, false);
+    assert.deepEqual(malformedResult.profiles, []);
+    assert.deepEqual(
+      malformedResult.loadErrors.map((error) => error.code),
+      ["invalid-profiles-json"]
+    );
+    assert.equal(warnings.length, 1);
+  });
+
+  it("reports non-array stored JSON as a raw profile load failure", () => {
+    const loadProfilesForPreferences =
+      preferencesValidation.loadProfilesForPreferences;
+
+    assert.equal(typeof loadProfilesForPreferences, "function");
+
+    const result = loadProfilesForPreferences('{"profiles":[]}', {});
+
+    assert.equal(result.validRaw, false);
+    assert.deepEqual(result.profiles, []);
+    assert.deepEqual(
+      result.loadErrors.map((error) => error.code),
+      ["invalid-profiles"]
+    );
+  });
+
+  it("builds delete candidates by row index without deleting every empty-id row", () => {
+    const buildProfileDeleteCandidateByIndex =
+      preferencesValidation.buildProfileDeleteCandidateByIndex;
+
+    assert.equal(typeof buildProfileDeleteCandidateByIndex, "function");
+
+    const profiles = [
+      profile({ id: "", appId: "first.desktop", shortcut: "<Super>1" }),
+      profile({ id: "", appId: "second.desktop", shortcut: "<Super>2" }),
+    ];
+    const result = buildProfileDeleteCandidateByIndex(profiles, 0);
+
+    assert.notEqual(result.profiles, profiles);
+    assert.deepEqual(
+      result.profiles.map((currentProfile) => currentProfile.appId),
+      ["second.desktop"]
+    );
+  });
+
+  it("replaces by original row index so editing can repair a missing id", () => {
+    const buildProfileSaveCandidate =
+      preferencesValidation.buildProfileSaveCandidate;
+
+    assert.equal(typeof buildProfileSaveCandidate, "function");
+
+    const profiles = [
+      profile({ id: "", appId: "repair.desktop", shortcut: "<Super>r" }),
+    ];
+    const repairedProfile = normalizeProfileForPreferencesEdit(profiles[0]);
+    const result = buildProfileSaveCandidate(profiles, repairedProfile, {
+      isNew: false,
+      originalIndex: 0,
+      originalId: "",
+    });
+
+    assert.equal(result.valid, true);
+    assert.match(repairedProfile.id, /^p_/);
+    assert.deepEqual(
+      result.profiles.map((currentProfile) => currentProfile.id),
+      [repairedProfile.id]
+    );
+  });
+
+  it("merges saved profiles into the latest list instead of a stale editor snapshot", () => {
+    const buildProfileSaveCandidate =
+      preferencesValidation.buildProfileSaveCandidate;
+
+    assert.equal(typeof buildProfileSaveCandidate, "function");
+
+    const latestProfiles = [
+      profile({ id: "p_one", appId: "one.desktop", shortcut: "<Super>1" }),
+      profile({ id: "p_two", appId: "two.desktop", shortcut: "<Super>2" }),
+      profile({
+        id: "p_external",
+        appId: "external.desktop",
+        shortcut: "<Super>e",
+      }),
+    ];
+    const savedProfile = profile({
+      id: "p_one",
+      appId: "one.desktop",
+      shortcut: "<Super>3",
+    });
+    const result = buildProfileSaveCandidate(latestProfiles, savedProfile, {
+      isNew: false,
+      originalIndex: 0,
+      originalId: "p_one",
+    });
+
+    assert.equal(result.valid, true);
+    assert.deepEqual(
+      result.profiles.map((currentProfile) => currentProfile.id),
+      ["p_one", "p_two", "p_external"]
+    );
+    assert.equal(result.profiles[0].shortcut, "<Super>3");
+    assert.equal(result.profiles[2], latestProfiles[2]);
   });
 });
