@@ -1,5 +1,5 @@
 /*
- * Quake Terminal for GNOME Shell 45+
+ * Quake Apps for GNOME Shell 45+
  * Copyright 2025 Diego Dario
  *
  * This program is free software: you can redistribute it and/or modify
@@ -19,8 +19,6 @@
  */
 
 import { MAX_PROFILE_COUNT } from "./profile-store.js";
-
-const LEGACY_TERMINAL_SHORTCUT_BINDING_NAME = "terminal-shortcut";
 
 /**
  * @typedef {object} ProfileBindingControllerOptions
@@ -144,7 +142,7 @@ export class ProfileBindingController {
         this._pendingRemovalBindingNames.delete(bindingName);
       } else {
         this._warn(
-          `Skipping Quake Terminal shortcut registration for profile ${profile.id}: binding ${bindingName} is pending removal`
+          `Skipping Quake Apps shortcut registration for profile ${profile.id}: binding ${bindingName} is pending removal`
         );
         return false;
       }
@@ -152,14 +150,14 @@ export class ProfileBindingController {
 
     if (this._pendingRemovalProfileIds.has(profile.id)) {
       this._warn(
-        `Skipping Quake Terminal shortcut registration for profile ${profile.id}: old binding is pending removal`
+        `Skipping Quake Apps shortcut registration for profile ${profile.id}: old binding is pending removal`
       );
       return false;
     }
 
     if (this._hasPendingRemovalProfileForBinding(bindingName)) {
       this._warn(
-        `Skipping Quake Terminal shortcut registration for profile ${profile.id}: binding ${bindingName} still belongs to a profile pending removal`
+        `Skipping Quake Apps shortcut registration for profile ${profile.id}: binding ${bindingName} still belongs to a profile pending removal`
       );
       return false;
     }
@@ -171,12 +169,9 @@ export class ProfileBindingController {
     const activation = {
       profileId: profile.id,
       bindingName,
-      token: Symbol(`quake-terminal-binding:${profile.id}:${bindingName}`),
+      token: Symbol(`quake-apps-binding:${profile.id}:${bindingName}`),
     };
-    const handler = this._createActivationHandler(
-      handlerOrFactory,
-      activation
-    );
+    const handler = this._createActivationHandler(handlerOrFactory, activation);
     let bindingAction = this._failureAction;
 
     try {
@@ -191,7 +186,7 @@ export class ProfileBindingController {
       this._handleRegistrationFailure(
         bindingName,
         profile,
-        `Unable to register Quake Terminal shortcut for profile ${profile.id}: ${error}`
+        `Unable to register Quake Apps shortcut for profile ${profile.id}: ${error}`
       );
       return false;
     }
@@ -200,7 +195,7 @@ export class ProfileBindingController {
       this._handleRegistrationFailure(
         bindingName,
         profile,
-        `Unable to register Quake Terminal shortcut for profile ${profile.id}: addKeybinding returned ${bindingAction}`
+        `Unable to register Quake Apps shortcut for profile ${profile.id}: addKeybinding returned ${bindingAction}`
       );
       return false;
     }
@@ -236,7 +231,7 @@ export class ProfileBindingController {
       this._pendingRemovalProfileIds.add(profileId);
       this._pendingRemovalBindingNames.add(bindingName);
       this._warn(
-        `Unable to remove Quake Terminal shortcut for profile ${profileId}: ${error}`
+        `Unable to remove Quake Apps shortcut for profile ${profileId}: ${error}`
       );
     } finally {
       this._safeClearSlot(bindingName);
@@ -307,15 +302,6 @@ export class ProfileBindingController {
   }
 
   /**
-   * Removes the legacy single-terminal shortcut binding without reviving it.
-   *
-   * @returns {boolean} Whether removal completed without throwing.
-   */
-  removeLegacyTerminalShortcut() {
-    return this._safeRemoveBinding(LEGACY_TERMINAL_SHORTCUT_BINDING_NAME);
-  }
-
-  /**
    * Removes and clears every derived profile shortcut binding.
    *
    * This is intended for extension enable before the current runtime registers
@@ -325,8 +311,6 @@ export class ProfileBindingController {
    * @returns {void}
    */
   resetProfileShortcutBindings() {
-    this.removeLegacyTerminalShortcut();
-
     for (const bindingName of this._allProfileShortcutBindingNames()) {
       if (this._safeRemoveBinding(bindingName)) {
         this._pendingRemovalBindingNames.delete(bindingName);
@@ -458,7 +442,7 @@ export class ProfileBindingController {
       return true;
     } catch (error) {
       this._warn(
-        `Unable to set Quake Terminal shortcut slot ${bindingName} for profile ${profile.id}: ${error}`
+        `Unable to set Quake Apps shortcut slot ${bindingName} for profile ${profile.id}: ${error}`
       );
       this._notify(`Unable to register shortcut for ${profile.appId}.`);
       return false;
@@ -477,7 +461,7 @@ export class ProfileBindingController {
       return true;
     } catch (error) {
       this._warn(
-        `Unable to clear Quake Terminal shortcut slot ${bindingName}: ${error}`
+        `Unable to clear Quake Apps shortcut slot ${bindingName}: ${error}`
       );
       return false;
     }
@@ -495,7 +479,7 @@ export class ProfileBindingController {
       return true;
     } catch (error) {
       this._warn(
-        `Unable to remove Quake Terminal shortcut binding ${bindingName}: ${error}`
+        `Unable to remove Quake Apps shortcut binding ${bindingName}: ${error}`
       );
       return false;
     }

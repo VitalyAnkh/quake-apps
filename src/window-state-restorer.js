@@ -1,5 +1,5 @@
 /*
- * Quake Terminal for GNOME Shell 45+
+ * Quake Apps for GNOME Shell 45+
  * Copyright 2025 Diego Dario
  *
  * This program is free software: you can redistribute it and/or modify
@@ -291,7 +291,9 @@ export class WindowStateRestorer {
     try {
       callback();
     } catch (error) {
-      this._warn(`Unable to restore Quake Terminal window state while ${description}: ${error}`);
+      this._warn(
+        `Unable to restore Quake Apps window state while ${description}: ${error}`
+      );
     }
   }
 }

@@ -6,9 +6,9 @@
 #, fuzzy
 msgid ""
 msgstr ""
-"Project-Id-Version: Quake Terminal\n"
+"Project-Id-Version: Quake Apps\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2025-08-01 19:16+0300\n"
+"POT-Creation-Date: 2026-07-01 00:34+0800\n"
 "PO-Revision-Date: 2025-10-09 17:36+0300\n"
 "Last-Translator: Osman KARAGÖZ <osmank3@gmail.com>\n"
 "Language-Team: \n"
@@ -18,232 +18,485 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "X-Generator: Poedit 3.6\n"
 
-#: ../src/extension.js:68
-msgid "Select an application in Quake Terminal preferences."
-msgstr "Quake Uçbirim ayarlarından bir uygulama seçin."
+#: src/prefs.js:55
+msgid "Quake Profiles"
+msgstr ""
 
-#: ../src/prefs.js:164
-msgid "Quake Terminal Settings"
-msgstr "Quake Uçbirim Ayarları"
+#: src/prefs.js:59
+msgid "Profiles"
+msgstr ""
 
-#: ../src/prefs.js:168
-msgid "Application"
+#: src/prefs.js:135
+#, fuzzy
+msgid "Application not found"
 msgstr "Uygulama"
 
-#: ../src/prefs.js:181
-msgid "Terminal Application"
-msgstr "Uçbirim Uygulaması"
-
-#: ../src/prefs.js:267
-msgid "Launch Options"
-msgstr "Başlatma Seçenekleri"
-
-#: ../src/prefs.js:269
-msgid ""
-"Optional command-line arguments to customize how the terminal starts for "
-"this application. For example: -o font_size=18"
-msgstr ""
-"Bu uygulamanın uçbirimi başlatması için isteğe bağlı komut-satırı "
-"parametreleri. Örneğin: -o font_size=18"
-
-#: ../src/prefs.js:341
-msgid "General"
-msgstr "Genel"
-
-#: ../src/prefs.js:349
-msgid "Toggle Shortcut"
-msgstr "Açma/Kapama Kısayolu"
-
-#: ../src/prefs.js:350
-#: ../src/schemas/org.gnome.shell.extensions.quake-terminal.gschema.xml:12
-msgid "Shortcut to activate the terminal application"
-msgstr "Uçbirim uygulamasını etkinleştirmek için kısayol"
-
-#: ../src/prefs.js:354
-msgid "Select a shortcut"
-msgstr "Kısayol seçin"
-
-#: ../src/prefs.js:368
-msgid "Enter new shortcut to toggle Quake Terminal"
-msgstr "Quake Uçbirim için yeni kısayol girin"
-
-#: ../src/prefs.js:378
-msgid "Set Shortcut"
+#: src/prefs.js:138
+#, fuzzy
+msgid "No shortcut"
 msgstr "Kısayol Ayarla"
 
-#: ../src/prefs.js:430
-#: ../src/schemas/org.gnome.shell.extensions.quake-terminal.gschema.xml:47
-msgid "Auto Hide Terminal"
-msgstr "Uçbirimi Otomatik Gizle"
-
-#: ../src/prefs.js:432
-#: ../src/schemas/org.gnome.shell.extensions.quake-terminal.gschema.xml:48
-msgid "When enabled, this hides the Terminal window when it loses focus"
-msgstr "Etkinleştirildiğinde, Uçbirim penceresi odağı kaybettiğinde gizlenir"
-
-#: ../src/prefs.js:446
-#: ../src/schemas/org.gnome.shell.extensions.quake-terminal.gschema.xml:32
-msgid "Show on the current Display"
-msgstr "Mevcut Ekranda Göster"
-
-#: ../src/prefs.js:448
-#: ../src/schemas/org.gnome.shell.extensions.quake-terminal.gschema.xml:33
-msgid ""
-"When enabled, the Terminal will be shown on the Display that currently has "
-"the mouse pointer"
+#: src/prefs.js:279 src/prefs-profile-dialog.js:837
+msgid "Invalid Profile"
 msgstr ""
-"Etkinleştirildiğinde, Uçbirim fare işaretçisinin olduğu Ekranda "
-"görüntülenir"
 
-#: ../src/prefs.js:462
-#: ../src/schemas/org.gnome.shell.extensions.quake-terminal.gschema.xml:37
-msgid "Show on the primary Display"
-msgstr "Birincil ekranda göster"
-
-#: ../src/prefs.js:464
-#: ../src/schemas/org.gnome.shell.extensions.quake-terminal.gschema.xml:38
-msgid ""
-"When enabled, the Terminal will be shown on the Display set as Primary in "
-"Gnome Display settings"
+#: src/prefs.js:283 src/prefs-profile-dialog.js:841
+msgid "Close"
 msgstr ""
-"Etkinleştirildiğinde, Uçbirim Gnome Ekran Ayarlarında belirlenen Birincil "
-"Ekranda gösterilir"
 
-#: ../src/prefs.js:493
-#: ../src/schemas/org.gnome.shell.extensions.quake-terminal.gschema.xml:42
-msgid "Display"
-msgstr "Ekran"
+#: src/prefs.js:331
+msgid "No profiles configured"
+msgstr ""
 
-#: ../src/prefs.js:494
-msgid "Which display should the terminal be rendered on"
-msgstr "Uçbirimin hangi ekranda gösterileceği"
+#: src/prefs.js:332
+msgid "Add a profile to bind an application and shortcut."
+msgstr ""
 
-#: ../src/prefs.js:545
-msgid "Animation Time"
-msgstr "Animasyon Süresi"
+#: src/prefs.js:345
+msgid "Profiles data could not be loaded"
+msgstr ""
 
-#: ../src/prefs.js:546
-#: ../src/schemas/org.gnome.shell.extensions.quake-terminal.gschema.xml:58
-msgid "Duration of the dropdown animation in milliseconds"
-msgstr "Yukarıdan inmenin milisaniye cinsinden süresi"
+#: src/prefs.js:361 src/prefs-profile-dialog.js:380
+#: src/prefs-profile-dialog.js:402
+msgid "Add Profile"
+msgstr ""
 
-#: ../src/prefs.js:564
-msgid "Position"
-msgstr "Konum"
+#: src/prefs.js:362
+msgid "Create a new application shortcut profile"
+msgstr ""
 
-#: ../src/prefs.js:571
-msgid "Vertical Size"
-msgstr "Dikey Boyut"
-
-#: ../src/prefs.js:572
-msgid "Terminal vertical distance as a percentage"
-msgstr "Uçbirimin yüzde olarak dikey uzunluğu"
-
-#: ../src/prefs.js:591
-msgid "Horizontal Size"
-msgstr "Yatay Boyut"
-
-#: ../src/prefs.js:592
-msgid "Terminal horizontal distance as a percentage"
-msgstr "Uçbirimin yüzde olarak yatay uzunluğu"
-
-#: ../src/prefs.js:614
+#: src/prefs-profile-dialog.js:39
 msgid "Left"
 msgstr "Sol"
 
-#: ../src/prefs.js:614
+#: src/prefs-profile-dialog.js:40
 msgid "Right"
 msgstr "Sağ"
 
-#: ../src/prefs.js:614
+#: src/prefs-profile-dialog.js:41
 msgid "Center"
 msgstr "Merkez"
 
-#: ../src/prefs.js:621
-msgid "Horizontal Alignment"
-msgstr "Yatay Yerleşim"
+#: src/prefs-profile-dialog.js:45
+#, fuzzy
+msgid "Selected Display"
+msgstr "Ekran"
 
-#: ../src/prefs.js:622
-#: ../src/schemas/org.gnome.shell.extensions.quake-terminal.gschema.xml:28
-msgid "Control the value for horizontal alignment"
-msgstr "Yatay yerleşim için kontrol değeri"
+#: src/prefs-profile-dialog.js:46
+#, fuzzy
+msgid "Current Display"
+msgstr "Mevcut Ekranda Göster"
 
-#: ../src/prefs.js:640
-#: ../src/schemas/org.gnome.shell.extensions.quake-terminal.gschema.xml:52
+#: src/prefs-profile-dialog.js:47
+#, fuzzy
+msgid "Primary Display"
+msgstr "Birincil ekranda göster"
+
+#: src/prefs-profile-dialog.js:48
+#, fuzzy
+msgid "Leftmost Display"
+msgstr "Ekran"
+
+#: src/prefs-profile-dialog.js:49
+#, fuzzy
+msgid "Center Display"
+msgstr "Ekran"
+
+#: src/prefs-profile-dialog.js:50
+msgid "Rightmost Display"
+msgstr ""
+
+#: src/prefs-profile-dialog.js:163
+msgid "Each profile must use a different application."
+msgstr ""
+
+#: src/prefs-profile-dialog.js:164
+msgid "Each profile must use a different shortcut."
+msgstr ""
+
+#: src/prefs-profile-dialog.js:165
+msgid "Choose an application for every profile."
+msgstr ""
+
+#: src/prefs-profile-dialog.js:166
+msgid "Choose a shortcut for every profile."
+msgstr ""
+
+#: src/prefs-profile-dialog.js:167
+msgid "Profile data is missing an internal identifier."
+msgstr ""
+
+#: src/prefs-profile-dialog.js:170
+msgid "Profile data contains duplicate internal identifiers."
+msgstr ""
+
+#: src/prefs-profile-dialog.js:175
+msgid "Profile enabled state is invalid; edit the profile before toggling it."
+msgstr ""
+
+#: src/prefs-profile-dialog.js:178
+msgid "Profile data contains an invalid field value."
+msgstr ""
+
+#: src/prefs-profile-dialog.js:179
+msgid "Too many profiles are configured."
+msgstr ""
+
+#: src/prefs-profile-dialog.js:180
+msgid "Profile data contains an invalid profile entry."
+msgstr ""
+
+#: src/prefs-profile-dialog.js:181
+msgid "Profile data must be a list."
+msgstr ""
+
+#: src/prefs-profile-dialog.js:182
+msgid "Profile data is not valid JSON."
+msgstr ""
+
+#: src/prefs-profile-dialog.js:183
+msgid "Choose a valid keyboard shortcut."
+msgstr ""
+
+#: src/prefs-profile-dialog.js:187
+msgid ""
+"Profiles changed while this editor was open. Reopen the profile and try "
+"again."
+msgstr ""
+
+#: src/prefs-profile-dialog.js:203
+msgid "Profile validation failed"
+msgstr ""
+
+#: src/prefs-profile-dialog.js:245
+#, fuzzy
+msgid "Enter new shortcut for this profile"
+msgstr "Quake Uçbirim için yeni kısayol girin"
+
+#: src/prefs-profile-dialog.js:253
+msgid "Set Shortcut"
+msgstr "Kısayol Ayarla"
+
+#: src/prefs-profile-dialog.js:310 src/prefs-profile-dialog.js:320
+#: src/prefs-profile-dialog.js:425
+#, fuzzy
+msgid "Select Application"
+msgstr "Uygulama"
+
+#: src/prefs-profile-dialog.js:380 src/prefs-profile-dialog.js:402
+msgid "Edit Profile"
+msgstr ""
+
+#: src/prefs-profile-dialog.js:420 src/prefs-profile-dialog.js:424
+msgid "Application"
+msgstr "Uygulama"
+
+#: src/prefs-profile-dialog.js:434
+#, fuzzy
+msgid "Shortcut"
+msgstr "Kısayol Ayarla"
+
+#: src/prefs-profile-dialog.js:435
+#, fuzzy
+msgid "Shortcut to activate this profile"
+msgstr "Uçbirim uygulamasını etkinleştirmek için kısayol"
+
+#: src/prefs-profile-dialog.js:440
+msgid "Select a shortcut"
+msgstr "Kısayol seçin"
+
+#: src/prefs-profile-dialog.js:466
+msgid "Window"
+msgstr ""
+
+#: src/prefs-profile-dialog.js:471
+msgid "Vertical Size"
+msgstr "Dikey Boyut"
+
+#: src/prefs-profile-dialog.js:472
+msgid "Window height as a percentage of the display"
+msgstr ""
+
+#: src/prefs-profile-dialog.js:481
+msgid "Horizontal Size"
+msgstr "Yatay Boyut"
+
+#: src/prefs-profile-dialog.js:482
+msgid "Window width as a percentage of the display"
+msgstr ""
+
+#: src/prefs-profile-dialog.js:494
+msgid "Animation Time"
+msgstr "Animasyon Süresi"
+
+#: src/prefs-profile-dialog.js:495
+msgid "Duration of the dropdown animation in milliseconds"
+msgstr "Yukarıdan inmenin milisaniye cinsinden süresi"
+
+#: src/prefs-profile-dialog.js:504
+#, fuzzy
+msgid "Auto Hide"
+msgstr "Uçbirimi Otomatik Gizle"
+
+#: src/prefs-profile-dialog.js:505
+#, fuzzy
+msgid "Hide the window when it loses focus"
+msgstr "Etkinleştirildiğinde, Uçbirim penceresi odağı kaybettiğinde gizlenir"
+
+#: src/prefs-profile-dialog.js:511
 msgid "Always On Top"
 msgstr "Daima Üstte"
 
-#: ../src/prefs.js:642
-#: ../src/schemas/org.gnome.shell.extensions.quake-terminal.gschema.xml:53
-msgid ""
-"When enabled, terminal window will appear on top of all other non-topmost "
-"windows"
+#: src/prefs-profile-dialog.js:512
+msgid "Show above other non-topmost windows"
 msgstr ""
-"Etkinleştirildiğinde, uçbirim pencesesi diğer tüm pencerelerin üzerinde "
-"belirir"
 
-#: ../src/prefs.js:656
-msgid "Hide In Certain Modes"
-msgstr "Belirli Modlarda Gizle"
+#: src/prefs-profile-dialog.js:518
+msgid "Hide In Overview and Alt-Tab"
+msgstr ""
 
-#: ../src/prefs.js:658
-#: ../src/schemas/org.gnome.shell.extensions.quake-terminal.gschema.xml:63
-msgid ""
-"When enabled, the terminal window will not appear in overview mode or when "
-"using Alt+Tab."
+#: src/prefs-profile-dialog.js:519
+#, fuzzy
+msgid "Do not show this window in overview mode or Alt+Tab"
 msgstr ""
 "Etkinleştirildiğinde, uçbirim penceresi pencerelerin önizlemesinde veya "
 "Alt+Tab ile uygulama seçiminde görünmez."
 
-#: ../src/schemas/org.gnome.shell.extensions.quake-terminal.gschema.xml:6
-msgid "Terminal App"
-msgstr "Uçbirim Uygulaması"
+#: src/prefs-profile-dialog.js:535
+msgid "Advanced"
+msgstr ""
 
-#: ../src/schemas/org.gnome.shell.extensions.quake-terminal.gschema.xml:7
-msgid ""
-"The application path used as a reference when initializing a new terminal"
-msgstr "Yeni uçbirim hazırlanırken kullanılacak uygulama konumu referansı"
+#: src/prefs-profile-dialog.js:539
+msgid "Launch Options"
+msgstr "Başlatma Seçenekleri"
 
-#: ../src/schemas/org.gnome.shell.extensions.quake-terminal.gschema.xml:11
-msgid "Toggle Terminal"
-msgstr "Uçbirimi Aç/Kapa"
+#: src/prefs-profile-dialog.js:555 src/prefs-profile-dialog.js:559
+msgid "Save Profile"
+msgstr ""
 
-#: ../src/schemas/org.gnome.shell.extensions.quake-terminal.gschema.xml:16
-msgid "Terminal Vertical Size"
-msgstr "Uçbirim Dikey Boyutu"
+#: src/prefs-profile-dialog.js:560
+msgid "Validate and store this profile"
+msgstr ""
 
-#: ../src/schemas/org.gnome.shell.extensions.quake-terminal.gschema.xml:17
-msgid "Specify the vertical size of the terminal in percentage"
-msgstr "Uçbirimin dikey boyutunu yüzde olarak belirtin"
+#: src/prefs-profile-dialog.js:654
+msgid "Horizontal Alignment"
+msgstr "Yatay Yerleşim"
 
-#: ../src/schemas/org.gnome.shell.extensions.quake-terminal.gschema.xml:21
-msgid "Terminal Horizontal Size"
-msgstr "Uçbirim Yatay Boyutu"
+#: src/prefs-profile-dialog.js:655
+#, fuzzy
+msgid "Control the horizontal window position"
+msgstr "Yatay yerleşim için kontrol değeri"
 
-#: ../src/schemas/org.gnome.shell.extensions.quake-terminal.gschema.xml:22
-msgid "Specify the horizontal size of the terminal in percentage"
-msgstr "Uçbirimin yatay boyutunu yüzde olarak belirtin"
+#: src/prefs-profile-dialog.js:685
+msgid "Monitor Mode"
+msgstr ""
 
-#: ../src/schemas/org.gnome.shell.extensions.quake-terminal.gschema.xml:27
-msgid "Terminal Horizontal Alignment"
-msgstr "Uçbirim Yatay Yerleşimi"
+#: src/prefs-profile-dialog.js:686
+msgid "Choose how this profile selects a display"
+msgstr ""
 
-#: ../src/schemas/org.gnome.shell.extensions.quake-terminal.gschema.xml:43
-msgid "Specify the display where the terminal should be rendered"
-msgstr "Uçbirimin gösterileceği ekranı belirtin"
+#: src/prefs-profile-dialog.js:718
+#, fuzzy
+msgid "Display 1"
+msgstr "Ekran"
 
-#: ../src/schemas/org.gnome.shell.extensions.quake-terminal.gschema.xml:57
-msgid "Animation time"
-msgstr "Animasyon süresi"
+#: src/prefs-profile-dialog.js:736 src/prefs-profile-dialog.js:917
+msgid "Display"
+msgstr "Ekran"
 
-#: ../src/schemas/org.gnome.shell.extensions.quake-terminal.gschema.xml:62
-msgid "Hide terminal window in certain modes"
-msgstr "Belirli modlarda uçbirim penceresini gizle"
+#: src/prefs-profile-dialog.js:737
+msgid "Display used when monitor mode is Selected Display"
+msgstr ""
 
-#: ../src/schemas/org.gnome.shell.extensions.quake-terminal.gschema.xml:67
-msgid "Terminal launch arguments per application"
-msgstr "Uygulama başına uçbirim başlatma parametresi"
+#: src/prefs-profile-dialog.js:931
+#, fuzzy
+msgid "Unknown Application"
+msgstr "Uygulama"
 
-#: ../src/schemas/org.gnome.shell.extensions.quake-terminal.gschema.xml:68
-msgid "Dictionary mapping application IDs to their terminal launch arguments"
-msgstr "Uygulama ID'sini uçbirim başlatma parametrelerine ekle"
+#: src/schemas/org.gnome.shell.extensions.quake-apps.gschema.xml:6
+msgid "App Profiles"
+msgstr ""
+
+#: src/schemas/org.gnome.shell.extensions.quake-apps.gschema.xml:7
+msgid "JSON serialized list of app profiles managed by Quake Apps"
+msgstr ""
+
+#: src/schemas/org.gnome.shell.extensions.quake-apps.gschema.xml:11
+#, fuzzy
+msgid "Profile Shortcut Slot 0"
+msgstr "Açma/Kapama Kısayolu"
+
+#: src/schemas/org.gnome.shell.extensions.quake-apps.gschema.xml:12
+msgid "Internal keybinding slot 0 used for profile-specific app shortcuts"
+msgstr ""
+
+#: src/schemas/org.gnome.shell.extensions.quake-apps.gschema.xml:16
+#, fuzzy
+msgid "Profile Shortcut Slot 1"
+msgstr "Açma/Kapama Kısayolu"
+
+#: src/schemas/org.gnome.shell.extensions.quake-apps.gschema.xml:17
+msgid "Internal keybinding slot 1 used for profile-specific app shortcuts"
+msgstr ""
+
+#: src/schemas/org.gnome.shell.extensions.quake-apps.gschema.xml:21
+#, fuzzy
+msgid "Profile Shortcut Slot 2"
+msgstr "Açma/Kapama Kısayolu"
+
+#: src/schemas/org.gnome.shell.extensions.quake-apps.gschema.xml:22
+msgid "Internal keybinding slot 2 used for profile-specific app shortcuts"
+msgstr ""
+
+#: src/schemas/org.gnome.shell.extensions.quake-apps.gschema.xml:26
+#, fuzzy
+msgid "Profile Shortcut Slot 3"
+msgstr "Açma/Kapama Kısayolu"
+
+#: src/schemas/org.gnome.shell.extensions.quake-apps.gschema.xml:27
+msgid "Internal keybinding slot 3 used for profile-specific app shortcuts"
+msgstr ""
+
+#: src/schemas/org.gnome.shell.extensions.quake-apps.gschema.xml:31
+#, fuzzy
+msgid "Profile Shortcut Slot 4"
+msgstr "Açma/Kapama Kısayolu"
+
+#: src/schemas/org.gnome.shell.extensions.quake-apps.gschema.xml:32
+msgid "Internal keybinding slot 4 used for profile-specific app shortcuts"
+msgstr ""
+
+#: src/schemas/org.gnome.shell.extensions.quake-apps.gschema.xml:36
+#, fuzzy
+msgid "Profile Shortcut Slot 5"
+msgstr "Açma/Kapama Kısayolu"
+
+#: src/schemas/org.gnome.shell.extensions.quake-apps.gschema.xml:37
+msgid "Internal keybinding slot 5 used for profile-specific app shortcuts"
+msgstr ""
+
+#: src/schemas/org.gnome.shell.extensions.quake-apps.gschema.xml:41
+#, fuzzy
+msgid "Profile Shortcut Slot 6"
+msgstr "Açma/Kapama Kısayolu"
+
+#: src/schemas/org.gnome.shell.extensions.quake-apps.gschema.xml:42
+msgid "Internal keybinding slot 6 used for profile-specific app shortcuts"
+msgstr ""
+
+#: src/schemas/org.gnome.shell.extensions.quake-apps.gschema.xml:46
+#, fuzzy
+msgid "Profile Shortcut Slot 7"
+msgstr "Açma/Kapama Kısayolu"
+
+#: src/schemas/org.gnome.shell.extensions.quake-apps.gschema.xml:47
+msgid "Internal keybinding slot 7 used for profile-specific app shortcuts"
+msgstr ""
+
+#: src/schemas/org.gnome.shell.extensions.quake-apps.gschema.xml:51
+#, fuzzy
+msgid "Profile Shortcut Slot 8"
+msgstr "Açma/Kapama Kısayolu"
+
+#: src/schemas/org.gnome.shell.extensions.quake-apps.gschema.xml:52
+msgid "Internal keybinding slot 8 used for profile-specific app shortcuts"
+msgstr ""
+
+#: src/schemas/org.gnome.shell.extensions.quake-apps.gschema.xml:56
+#, fuzzy
+msgid "Profile Shortcut Slot 9"
+msgstr "Açma/Kapama Kısayolu"
+
+#: src/schemas/org.gnome.shell.extensions.quake-apps.gschema.xml:57
+msgid "Internal keybinding slot 9 used for profile-specific app shortcuts"
+msgstr ""
+
+#: src/schemas/org.gnome.shell.extensions.quake-apps.gschema.xml:61
+#, fuzzy
+msgid "Profile Shortcut Slot 10"
+msgstr "Açma/Kapama Kısayolu"
+
+#: src/schemas/org.gnome.shell.extensions.quake-apps.gschema.xml:62
+msgid "Internal keybinding slot 10 used for profile-specific app shortcuts"
+msgstr ""
+
+#: src/schemas/org.gnome.shell.extensions.quake-apps.gschema.xml:66
+#, fuzzy
+msgid "Profile Shortcut Slot 11"
+msgstr "Açma/Kapama Kısayolu"
+
+#: src/schemas/org.gnome.shell.extensions.quake-apps.gschema.xml:67
+msgid "Internal keybinding slot 11 used for profile-specific app shortcuts"
+msgstr ""
+
+#: src/schemas/org.gnome.shell.extensions.quake-apps.gschema.xml:71
+#, fuzzy
+msgid "Profile Shortcut Slot 12"
+msgstr "Açma/Kapama Kısayolu"
+
+#: src/schemas/org.gnome.shell.extensions.quake-apps.gschema.xml:72
+msgid "Internal keybinding slot 12 used for profile-specific app shortcuts"
+msgstr ""
+
+#: src/schemas/org.gnome.shell.extensions.quake-apps.gschema.xml:76
+#, fuzzy
+msgid "Profile Shortcut Slot 13"
+msgstr "Açma/Kapama Kısayolu"
+
+#: src/schemas/org.gnome.shell.extensions.quake-apps.gschema.xml:77
+msgid "Internal keybinding slot 13 used for profile-specific app shortcuts"
+msgstr ""
+
+#: src/schemas/org.gnome.shell.extensions.quake-apps.gschema.xml:81
+#, fuzzy
+msgid "Profile Shortcut Slot 14"
+msgstr "Açma/Kapama Kısayolu"
+
+#: src/schemas/org.gnome.shell.extensions.quake-apps.gschema.xml:82
+msgid "Internal keybinding slot 14 used for profile-specific app shortcuts"
+msgstr ""
+
+#: src/schemas/org.gnome.shell.extensions.quake-apps.gschema.xml:86
+#, fuzzy
+msgid "Profile Shortcut Slot 15"
+msgstr "Açma/Kapama Kısayolu"
+
+#: src/schemas/org.gnome.shell.extensions.quake-apps.gschema.xml:87
+msgid "Internal keybinding slot 15 used for profile-specific app shortcuts"
+msgstr ""
+
+#: src/schemas/org.gnome.shell.extensions.quake-apps.gschema.xml:91
+#, fuzzy
+msgid "Profile Shortcut Slot 16"
+msgstr "Açma/Kapama Kısayolu"
+
+#: src/schemas/org.gnome.shell.extensions.quake-apps.gschema.xml:92
+msgid "Internal keybinding slot 16 used for profile-specific app shortcuts"
+msgstr ""
+
+#: src/schemas/org.gnome.shell.extensions.quake-apps.gschema.xml:96
+#, fuzzy
+msgid "Profile Shortcut Slot 17"
+msgstr "Açma/Kapama Kısayolu"
+
+#: src/schemas/org.gnome.shell.extensions.quake-apps.gschema.xml:97
+msgid "Internal keybinding slot 17 used for profile-specific app shortcuts"
+msgstr ""
+
+#: src/schemas/org.gnome.shell.extensions.quake-apps.gschema.xml:101
+#, fuzzy
+msgid "Profile Shortcut Slot 18"
+msgstr "Açma/Kapama Kısayolu"
+
+#: src/schemas/org.gnome.shell.extensions.quake-apps.gschema.xml:102
+msgid "Internal keybinding slot 18 used for profile-specific app shortcuts"
+msgstr ""
+
+#: src/schemas/org.gnome.shell.extensions.quake-apps.gschema.xml:106
+#, fuzzy
+msgid "Profile Shortcut Slot 19"
+msgstr "Açma/Kapama Kısayolu"
+
+#: src/schemas/org.gnome.shell.extensions.quake-apps.gschema.xml:107
+msgid "Internal keybinding slot 19 used for profile-specific app shortcuts"
+msgstr ""

@@ -3,7 +3,7 @@ set -e
 
 SCRIPTDIR=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 ROOTDIR=$(CDPATH= cd -- "$SCRIPTDIR/../.." && pwd)
-POTFILE=$SCRIPTDIR/Quake-Terminal.pot
+POTFILE=$SCRIPTDIR/Quake-Apps.pot
 
 cd "$ROOTDIR"
 xgettext --from-code=UTF-8 -k_ -kN_ -o "$POTFILE" --files-from="$SCRIPTDIR/POTFILES.in"

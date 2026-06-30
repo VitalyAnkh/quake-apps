@@ -1,5 +1,5 @@
 /*
- * Quake Terminal for GNOME Shell 45+
+ * Quake Apps for GNOME Shell 45+
  * Copyright 2025 Diego Dario
  *
  * This program is free software: you can redistribute it and/or modify
@@ -148,7 +148,7 @@ export function isShortcutAcceleratorStringValid(shortcut) {
 
     return parsed && isValidAccel(modifiers ?? 0, keyval);
   } catch (error) {
-    console.warn(`Invalid Quake Terminal shortcut accelerator: ${error}`);
+    console.warn(`Invalid Quake Apps shortcut accelerator: ${error}`);
     return false;
   }
 }

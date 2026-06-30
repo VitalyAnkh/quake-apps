@@ -44,8 +44,8 @@ describe("launch-command", () => {
 
   it("trims launch args before appending", () => {
     assert.equal(
-      buildLaunchCommand("kgx", "   --title='Quake Terminal'   "),
-      "kgx --title='Quake Terminal'"
+      buildLaunchCommand("kgx", "   --title='Quake Apps'   "),
+      "kgx --title='Quake Apps'"
     );
   });
 });

@@ -1,5 +1,5 @@
 /*
- * Quake Terminal for GNOME Shell 45+
+ * Quake Apps for GNOME Shell 45+
  * Copyright 2025 Diego Dario
  *
  * This program is free software: you can redistribute it and/or modify
@@ -22,7 +22,7 @@ const DESKTOP_FIELD_CODE_PATTERN = /%[fFuUdDnNickv]/g;
 const PERCENT_LITERAL_SENTINEL = "\u0000QUAKE_TERMINAL_PERCENT\u0000";
 
 /**
- * Cleans a desktop file Exec field for quake terminal launching.
+ * Cleans a desktop file Exec field for Quake Apps launching.
  *
  * Desktop Exec field codes that require runtime file, URL, icon, name,
  * desktop-file, or deprecated device inputs are removed. Literal percent
@@ -46,7 +46,7 @@ export function cleanDesktopFileExec(exec) {
 }
 
 /**
- * Builds the command string used to launch a terminal profile.
+ * Builds the command string used to launch an app profile.
  *
  * @param {unknown} exec - Raw desktop file Exec field value.
  * @param {unknown} launchArgs - Optional per-profile launch arguments.

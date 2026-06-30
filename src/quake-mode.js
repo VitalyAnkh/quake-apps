@@ -15,7 +15,7 @@ const STARTUP_TIMER_IN_SECONDS = 5;
 
 /**
  * How long (seconds) to wait for `stage-views-changed` after the actor is
- * created before giving up and positioning the terminal anyway (CREATED_ACTOR
+ * created before giving up and positioning the app anyway (CREATED_ACTOR
  * → RUNNING fallback).
  */
 const CREATED_ACTOR_TIMEOUT_IN_SECONDS = 5;
@@ -64,8 +64,8 @@ export function is_wlclipboard(win) {
 /**
  * Quake Mode Module
  *
- * This module provides a Quake mode for managing a terminal window with animations and specific behavior.
- * It allows showing and hiding a terminal window with animation effects.
+ * This module provides a Quake mode for managing an app window with animations and specific behavior.
+ * It allows showing and hiding an app window with animation effects.
  *
  * @module QuakeMode
  */
@@ -81,43 +81,41 @@ export const QuakeMode = class {
   /**
    * Creates a new QuakeMode instance.
    *
-   * @param {Shell.App} terminal - The terminal application instance.
+   * @param {Shell.App} app - The application instance.
    * @param {object} profile - Normalized profile configuration.
    * @param {import("./shell-patch-coordinator.js").ShellPatchCoordinator} patchCoordinator - Shared shell patch coordinator.
    */
-  constructor(terminal, profile, patchCoordinator) {
+  constructor(app, profile, patchCoordinator) {
     _log(
-      `*** QuakeTerminal@constructor - IsWayland = ${SHELL_VERSION >= 50 || Meta.is_wayland_compositor()} ***`
+      `*** QuakeApps@constructor - IsWayland = ${SHELL_VERSION >= 50 || Meta.is_wayland_compositor()} ***`
     );
-    _log(
-      `*** QuakeTerminal@constructor - Terminal App = ${terminal.get_name()} ***`
-    );
+    _log(`*** QuakeApps@constructor - App = ${app.get_name()} ***`);
 
     /**
      *@type {Shell.App}
      */
-    this._terminal = terminal;
+    this._app = app;
     this._profile = profile;
     this._patchCoordinator = patchCoordinator;
     this._windowStateRestorer = new WindowStateRestorer({
       warn: (message) => _log(message),
     });
-    this._actorName = `quake-terminal-${profile.id}`;
+    this._actorName = `quake-apps-${profile.id}`;
     this._internalState = QuakeMode.LIFECYCLE.READY;
 
     this._sourceTimeoutLoopId = null;
     this._stageViewFallbackTimeoutId = null;
     this._launchCancellable = null;
-    this._terminalWindowUnmanagedId = null;
-    this._terminalWindowFocusId = null;
+    this._appWindowUnmanagedId = null;
+    this._appWindowFocusId = null;
     this._wmMapSignalId = null;
-    this._terminalChangedId = null;
+    this._appWindowsChangedId = null;
     this._actorStageViewChangedId = null;
 
     /**
      *@type {Meta.Window}
      */
-    this._terminalWindow = null;
+    this._appWindow = null;
     this._registeredActor = null;
     this._isTaskbarConfigured = null;
   }
@@ -131,20 +129,20 @@ export const QuakeMode = class {
   updateProfile(profile) {
     this._profile = profile;
 
-    const terminalWindow = this.terminalWindow;
-    const actor = terminalWindow
-      ? terminalWindow.get_compositor_private()
+    const appWindow = this.appWindow;
+    const actor = appWindow
+      ? appWindow.get_compositor_private()
       : this._registeredActor;
 
     if (actor) {
       this._registerActor(actor);
     }
 
-    if (!terminalWindow) {
+    if (!appWindow) {
       return;
     }
 
-    this._fitTerminalToMainMonitor();
+    this._fitAppWindowToMainMonitor();
     this._handleAlwaysOnTop();
     this._configureSkipTaskbarProperty();
   }
@@ -153,24 +151,22 @@ export const QuakeMode = class {
     return this._profile.window;
   }
 
-  get terminalWindow() {
-    if (!this._terminal) {
+  get appWindow() {
+    if (!this._app) {
+      _log(`*** QuakeApps@appWindow - There's no application ***`);
       _log(
-        `*** QuakeTerminal@terminalWindow - There's no terminal application ***`
-      );
-      _log(
-        `*** QuakeTerminal@terminalWindow - Current state ${this._internalState}  ***`
+        `*** QuakeApps@appWindow - Current state ${this._internalState}  ***`
       );
       return null;
     }
 
-    if (!this._terminalWindow) {
+    if (!this._appWindow) {
       _log(
-        `*** QuakeTerminal@terminalWindow - There's no WindowActor, finding one ... ***`
+        `*** QuakeApps@appWindow - There's no WindowActor, finding one ... ***`
       );
-      const ourWindow = this._terminal.get_windows().find((w) => {
+      const ourWindow = this._app.get_windows().find((w) => {
         /**
-         * The window actor for this terminal window.
+         * The window actor for this app window.
          *
          * @type {Meta.WindowActor & { ease: Function }}
          */
@@ -182,15 +178,15 @@ export const QuakeMode = class {
         return null;
       }
 
-      this._terminalWindow = ourWindow;
-      this._registerActor(this._terminalWindow.get_compositor_private());
+      this._appWindow = ourWindow;
+      this._registerActor(this._appWindow.get_compositor_private());
 
-      if (!this._terminalWindowUnmanagedId) {
-        this._terminalWindowUnmanagedId = this._terminalWindow.connect(
+      if (!this._appWindowUnmanagedId) {
+        this._appWindowUnmanagedId = this._appWindow.connect(
           "unmanaged",
           () => {
             _log(
-              `*** QuakeTerminal@Unmanaged Called unmanaged after suspend or lockscreen ***`
+              `*** QuakeApps@Unmanaged Called unmanaged after suspend or lockscreen ***`
             );
             this.destroy();
           }
@@ -198,24 +194,24 @@ export const QuakeMode = class {
       }
     }
 
-    return this._terminalWindow;
+    return this._appWindow;
   }
 
   get actor() {
-    if (!this.terminalWindow) {
-      _log(`*** QuakeTerminal@actor - There's no terminalWindow ***`);
+    if (!this.appWindow) {
+      _log(`*** QuakeApps@actor - There's no appWindow ***`);
       return null;
     }
 
     /**
-     * The window actor for this terminal window.
+     * The window actor for this app window.
      *
      * @type {Meta.WindowActor & { ease: Function }}
      */
-    const actor = this.terminalWindow.get_compositor_private();
+    const actor = this.appWindow.get_compositor_private();
 
     if (!actor) {
-      _log(`*** QuakeTerminal@actor - There's no actor ***`);
+      _log(`*** QuakeApps@actor - There's no actor ***`);
       return null;
     }
 
@@ -337,11 +333,9 @@ export const QuakeMode = class {
     let actor = null;
 
     try {
-      actor = this._terminalWindow
-        ? this._terminalWindow.get_compositor_private()
-        : null;
+      actor = this._appWindow ? this._appWindow.get_compositor_private() : null;
     } catch (error) {
-      _log(`*** QuakeTerminal@_getActorForCleanup - ${error} ***`);
+      _log(`*** QuakeApps@_getActorForCleanup - ${error} ***`);
     }
 
     return actor ?? this._registeredActor;
@@ -363,16 +357,16 @@ export const QuakeMode = class {
         actor.set_name("");
       }
     } catch (error) {
-      _log(`*** QuakeTerminal@_clearControlledActorName - ${error} ***`);
+      _log(`*** QuakeApps@_clearControlledActorName - ${error} ***`);
     }
   }
 
   destroy() {
-    _log(`*** QuakeTerminal@destroy - Starting destroy action ***`);
+    _log(`*** QuakeApps@destroy - Starting destroy action ***`);
     const actor = this._getActorForCleanup();
 
     this._clearControlledActorName(actor);
-    this._windowStateRestorer.restore(this._terminalWindow);
+    this._windowStateRestorer.restore(this._appWindow);
 
     if (this._launchCancellable) {
       this._launchCancellable.cancel();
@@ -394,19 +388,19 @@ export const QuakeMode = class {
       this._actorStageViewChangedId = null;
     }
 
-    if (this._terminalWindowUnmanagedId && this.terminalWindow) {
-      this.terminalWindow.disconnect(this._terminalWindowUnmanagedId);
-      this._terminalWindowUnmanagedId = null;
+    if (this._appWindowUnmanagedId && this.appWindow) {
+      this.appWindow.disconnect(this._appWindowUnmanagedId);
+      this._appWindowUnmanagedId = null;
     }
 
-    if (this._terminalChangedId && this._terminal) {
-      this._terminal.disconnect(this._terminalChangedId);
-      this._terminalChangedId = null;
+    if (this._appWindowsChangedId && this._app) {
+      this._app.disconnect(this._appWindowsChangedId);
+      this._appWindowsChangedId = null;
     }
 
-    if (this._terminalWindowFocusId) {
-      Shell.Global.get().display.disconnect(this._terminalWindowFocusId);
-      this._terminalWindowFocusId = null;
+    if (this._appWindowFocusId) {
+      Shell.Global.get().display.disconnect(this._appWindowFocusId);
+      this._appWindowFocusId = null;
     }
 
     if (this._wmMapSignalId) {
@@ -416,25 +410,25 @@ export const QuakeMode = class {
 
     this._unregisterRegisteredActor();
 
-    this._terminal = null;
-    this._terminalWindow = null;
+    this._app = null;
+    this._appWindow = null;
     this._windowStateRestorer.clear();
     this._internalState = QuakeMode.LIFECYCLE.DEAD;
     this._isTaskbarConfigured = null;
   }
 
   /**
-   * Toggles the visibility of the terminal window with animations.
+   * Toggles the visibility of the app window with animations.
    *
    * @returns {Promise<void>} A promise that resolves when the toggle operation is complete.
    */
   async toggle() {
-    if (!this.terminalWindow) {
+    if (!this.appWindow) {
       try {
-        await this._launchTerminalWindow();
-        this._adjustTerminalWindowPosition();
+        await this._launchAppWindow();
+        this._adjustAppWindowPosition();
       } catch (error) {
-        _log(`*** QuakeTerminal@toggle - Catch error ${error} ***`);
+        _log(`*** QuakeApps@toggle - Catch error ${error} ***`);
         this.destroy();
         return;
       }
@@ -444,73 +438,73 @@ export const QuakeMode = class {
       this._configureSkipTaskbarProperty();
     }
 
-    if (this.terminalWindow.has_focus()) {
-      return this._hideTerminalWithAnimationBottomUp();
+    if (this.appWindow.has_focus()) {
+      return this._hideAppWithAnimationBottomUp();
     }
 
-    this._fitTerminalToMainMonitor();
-    if (this.terminalWindow.is_hidden()) {
-      return this._showTerminalWithAnimationTopDown();
+    this._fitAppWindowToMainMonitor();
+    if (this.appWindow.is_hidden()) {
+      return this._showAppWithAnimationTopDown();
     }
 
-    Main.activateWindow(this.terminalWindow);
+    Main.activateWindow(this.appWindow);
   }
 
   /**
-   * Launches the terminal window and sets up event handlers.
+   * Launches the app window and sets up event handlers.
    *
-   * @returns {Promise<boolean>} A promise that resolves when the terminal window is ready.
+   * @returns {Promise<boolean>} A promise that resolves when the app window is ready.
    */
-  _launchTerminalWindow() {
+  _launchAppWindow() {
     this._internalState = QuakeMode.LIFECYCLE.STARTING;
 
-    if (!this._terminal) {
-      return Promise.reject(Error("Quake-Terminal - Terminal App is null"));
+    if (!this._app) {
+      return Promise.reject(Error("Quake Apps - App is null"));
     }
 
-    const info = this._terminal.get_app_info();
+    const info = this._app.get_app_info();
     _log(
-      `*** QuakeTerminal@_launchTerminalWindow - launching a new window for terminal ${info.get_name()}  ***`
+      `*** QuakeApps@_launchAppWindow - launching a new window for app ${info.get_name()}  ***`
     );
     const cancellable = new Gio.Cancellable();
     this._launchCancellable = cancellable;
-    const windowsBeforeLaunch = this._terminal.get_windows();
+    const windowsBeforeLaunch = this._app.get_windows();
 
-    const promiseTerminalWindowInLessThanFiveSeconds = new Promise(
+    const promiseAppWindowInLessThanFiveSeconds = new Promise(
       (resolve, reject) => {
         const shellAppWindowsChangedHandler = () => {
-          if (!this._terminal) {
+          if (!this._app) {
             return reject(
               Error(
-                "Quake-Terminal - Something destroyed the internal reference of terminal app"
+                "Quake Apps - Something destroyed the internal reference of application"
               )
             );
           }
 
           if (this._internalState !== QuakeMode.LIFECYCLE.STARTING) {
             _log(
-              `*** QuakeTerminal@_launchTerminalWindow - Not in STARTING state, ignoring windows-changed signal ***`
+              `*** QuakeApps@_launchAppWindow - Not in STARTING state, ignoring windows-changed signal ***`
             );
 
-            if (this._terminalChangedId) {
-              this._terminal.disconnect(this._terminalChangedId);
-              this._terminalChangedId = null;
+            if (this._appWindowsChangedId) {
+              this._app.disconnect(this._appWindowsChangedId);
+              this._appWindowsChangedId = null;
             }
             return;
           }
 
           const ourWindow = selectNewWindow(
             windowsBeforeLaunch,
-            this._terminal.get_windows()
+            this._app.get_windows()
           );
 
           if (!ourWindow) {
             return;
           }
 
-          if (this._terminalChangedId) {
-            this._terminal.disconnect(this._terminalChangedId);
-            this._terminalChangedId = null;
+          if (this._appWindowsChangedId) {
+            this._app.disconnect(this._appWindowsChangedId);
+            this._appWindowsChangedId = null;
           }
 
           if (this._sourceTimeoutLoopId) {
@@ -519,30 +513,30 @@ export const QuakeMode = class {
           }
 
           /**
-           * The window actor for this terminal window.
+           * The window actor for this app window.
            *
            * @type {Meta.WindowActor & { ease: Function }}
            */
           const actor = ourWindow.get_compositor_private();
           actor.set_name(this._actorName);
-          this._terminalWindow = ourWindow;
+          this._appWindow = ourWindow;
           this._registerActor(actor);
           this._internalState = QuakeMode.LIFECYCLE.CREATED_ACTOR;
 
-          // Keeps the Terminal out of Overview mode and Alt-Tab window switching
+          // Keeps the app out of Overview mode and Alt-Tab window switching
           this._configureSkipTaskbarProperty();
 
           this._handleAlwaysOnTop();
 
-          this._terminalWindowUnmanagedId = this.terminalWindow.connect(
+          this._appWindowUnmanagedId = this.appWindow.connect(
             "unmanaged",
             () => {
-              _log(`*** QuakeTerminal@Unmanaged Called unmanaged ***`);
+              _log(`*** QuakeApps@Unmanaged Called unmanaged ***`);
               this.destroy();
             }
           );
 
-          this._terminalWindowFocusId = Shell.Global.get().display.connect(
+          this._appWindowFocusId = Shell.Global.get().display.connect(
             "notify::focus-window",
             (source) => {
               this._handleHideOnFocusLoss(source);
@@ -551,7 +545,7 @@ export const QuakeMode = class {
           resolve(true);
         };
 
-        this._terminalChangedId = this._terminal.connect(
+        this._appWindowsChangedId = this._app.connect(
           "windows-changed",
           shellAppWindowsChangedHandler
         );
@@ -577,7 +571,7 @@ export const QuakeMode = class {
             cancellable.cancel();
             reject(
               Error(
-                `Quake-Terminal: Timeout reached after ${STARTUP_TIMER_IN_SECONDS} seconds while trying to open the Quake terminal`
+                `Quake Apps: Timeout reached after ${STARTUP_TIMER_IN_SECONDS} seconds while trying to open the Quake app`
               )
             );
             return GLib.SOURCE_REMOVE;
@@ -586,7 +580,7 @@ export const QuakeMode = class {
       }
     );
 
-    return promiseTerminalWindowInLessThanFiveSeconds.finally(() => {
+    return promiseAppWindowInLessThanFiveSeconds.finally(() => {
       if (this._launchCancellable === cancellable) {
         this._launchCancellable = null;
       }
@@ -594,22 +588,22 @@ export const QuakeMode = class {
   }
 
   /**
-   * Adjusts the terminal window's initial position and handles signal connections related
+   * Adjusts the app window's initial position and handles signal connections related
    * to window mapping and sizing.
    */
-  _adjustTerminalWindowPosition() {
-    const terminalWindow = this.terminalWindow;
+  _adjustAppWindowPosition() {
+    const appWindow = this.appWindow;
 
-    if (!terminalWindow || !this.actor) {
+    if (!appWindow || !this.actor) {
       _log(
-        `*** QuakeTerminal@_adjustTerminalWindowPosition - No terminalWindow || actor ***`
+        `*** QuakeApps@_adjustAppWindowPosition - No appWindow || actor ***`
       );
       return;
     }
 
-    this._windowStateRestorer.recordBeforeStick(terminalWindow);
-    terminalWindow.stick();
-    this._windowStateRestorer.recordStickMutation(terminalWindow);
+    this._windowStateRestorer.recordBeforeStick(appWindow);
+    appWindow.stick();
+    this._windowStateRestorer.recordStickMutation(appWindow);
 
     const mapSignalHandler = (
       /** @type {Shell.WM} */ wm,
@@ -617,18 +611,18 @@ export const QuakeMode = class {
     ) => {
       if (metaWindowActor !== this.actor) {
         _log(
-          `*** QuakeTerminal@mapSignalHandler - ${metaWindowActor.get_name()} is not our actor, skipping. ***`
+          `*** QuakeApps@mapSignalHandler - ${metaWindowActor.get_name()} is not our actor, skipping. ***`
         );
         return;
       }
       this.actor.opacity = 0;
 
-      // This code should run exclusively during the initial creation of the terminal application
+      // This code should run exclusively during the initial creation of the application
       // to ensure an immediate disconnection, we turn off the signal.
       Shell.Global.get().window_manager.disconnect(this._wmMapSignalId);
       this._wmMapSignalId = null;
 
-      // Since our terminal application has his own "drop-down" showing animation, we must get rid of any other effect
+      // Since our application has its own "drop-down" showing animation, we must get rid of any other effect
       // that the windows have when they are created.
       wm.emit("kill-window-effects", this.actor);
 
@@ -655,22 +649,22 @@ export const QuakeMode = class {
 
         if (this._internalState !== QuakeMode.LIFECYCLE.CREATED_ACTOR) {
           _log(
-            `*** QuakeTerminal@advanceToRunning - Not in CREATED_ACTOR state (${this._internalState}), ignoring. ***`
+            `*** QuakeApps@advanceToRunning - Not in CREATED_ACTOR state (${this._internalState}), ignoring. ***`
           );
           return;
         }
 
-        _log(`*** QuakeTerminal@advanceToRunning - Advancing to RUNNING ***`);
+        _log(`*** QuakeApps@advanceToRunning - Advancing to RUNNING ***`);
         this._internalState = QuakeMode.LIFECYCLE.RUNNING;
-        this._fitTerminalToMainMonitor();
-        this._showTerminalWithAnimationTopDown();
+        this._fitAppWindowToMainMonitor();
+        this._showAppWithAnimationTopDown();
       };
 
       this._actorStageViewChangedId = this.actor.connect(
         "stage-views-changed",
         () => {
           _log(
-            `*** QuakeTerminal@_adjustTerminalWindowPosition - stage-views-changed received, state ${this._internalState} ***`
+            `*** QuakeApps@_adjustAppWindowPosition - stage-views-changed received, state ${this._internalState} ***`
           );
           advanceToRunning();
         }
@@ -688,7 +682,7 @@ export const QuakeMode = class {
         () => {
           this._stageViewFallbackTimeoutId = null;
           _log(
-            `*** QuakeTerminal@_adjustTerminalWindowPosition - stage-views-changed fallback timeout fired (state=${this._internalState}) ***`
+            `*** QuakeApps@_adjustAppWindowPosition - stage-views-changed fallback timeout fired (state=${this._internalState}) ***`
           );
           advanceToRunning();
           return GLib.SOURCE_REMOVE;
@@ -710,7 +704,7 @@ export const QuakeMode = class {
     return false;
   }
 
-  _showTerminalWithAnimationTopDown() {
+  _showAppWithAnimationTopDown() {
     if (this._shouldAvoidAnimation()) {
       return;
     }
@@ -738,7 +732,7 @@ export const QuakeMode = class {
     });
   }
 
-  _hideTerminalWithAnimationBottomUp() {
+  _hideAppWithAnimationBottomUp() {
     if (this._shouldAvoidAnimation()) {
       return;
     }
@@ -755,12 +749,12 @@ export const QuakeMode = class {
     });
   }
 
-  _fitTerminalToMainMonitor() {
-    if (!this.terminalWindow) {
+  _fitAppWindowToMainMonitor() {
+    if (!this.appWindow) {
       return;
     }
     const monitorDisplayScreenIndex = this.monitorDisplayScreenIndex;
-    const area = this.terminalWindow.get_work_area_for_monitor(
+    const area = this.appWindow.get_work_area_for_monitor(
       monitorDisplayScreenIndex
     );
 
@@ -769,43 +763,33 @@ export const QuakeMode = class {
     const horizontalAlignmentSettingsValue =
       this.windowConfig.horizontalAlignment;
 
-    const terminalHeight = Math.round(
-      (verticalSettingsValue * area.height) / 100
-    );
-    const terminalWidth = Math.round(
-      (horizontalSettingsValue * area.width) / 100
-    );
+    const appHeight = Math.round((verticalSettingsValue * area.height) / 100);
+    const appWidth = Math.round((horizontalSettingsValue * area.width) / 100);
 
-    const terminalX =
+    const appX =
       area.x +
       Math.round(
         horizontalAlignmentSettingsValue &&
-          (area.width - terminalWidth) / horizontalAlignmentSettingsValue
+          (area.width - appWidth) / horizontalAlignmentSettingsValue
       );
 
-    this.terminalWindow.move_to_monitor(monitorDisplayScreenIndex);
+    this.appWindow.move_to_monitor(monitorDisplayScreenIndex);
 
-    this.terminalWindow.move_resize_frame(
-      false,
-      terminalX,
-      area.y,
-      terminalWidth,
-      terminalHeight
-    );
+    this.appWindow.move_resize_frame(false, appX, area.y, appWidth, appHeight);
   }
 
   _configureSkipTaskbarProperty() {
-    const terminalWindow = this.terminalWindow;
+    const appWindow = this.appWindow;
 
-    if (!terminalWindow) {
+    if (!appWindow) {
       return;
     }
 
     const shouldSkipTaskbar = this.windowConfig.skipTaskbar;
 
-    this._windowStateRestorer.defineSkipTaskbarOverride(terminalWindow, {
+    this._windowStateRestorer.defineSkipTaskbarOverride(appWindow, {
       get() {
-        if (terminalWindow && shouldSkipTaskbar) {
+        if (appWindow && shouldSkipTaskbar) {
           return true;
         }
 
@@ -818,7 +802,7 @@ export const QuakeMode = class {
   }
 
   /**
-   * Hides the terminal when it loses focus.
+   * Hides the app when it loses focus.
    *
    * @param {Meta.Display} source - The display object.
    */
@@ -837,37 +821,37 @@ export const QuakeMode = class {
       return;
     }
 
-    if (source.focus_window === this.terminalWindow) {
+    if (source.focus_window === this.appWindow) {
       return;
     }
 
-    this._hideTerminalWithAnimationBottomUp();
+    this._hideAppWithAnimationBottomUp();
   }
 
   _handleAlwaysOnTop() {
     const shouldAlwaysOnTop = this.windowConfig.alwaysOnTop;
-    const terminalWindow = this.terminalWindow;
+    const appWindow = this.appWindow;
 
-    if (!terminalWindow) {
+    if (!appWindow) {
       return;
     }
 
-    const isAbove = terminalWindow.is_above();
+    const isAbove = appWindow.is_above();
 
     if (!shouldAlwaysOnTop && !isAbove) {
       return;
     }
 
-    this._windowStateRestorer.recordBeforeAboveChange(terminalWindow);
+    this._windowStateRestorer.recordBeforeAboveChange(appWindow);
 
     if (!shouldAlwaysOnTop && isAbove) {
-      terminalWindow.unmake_above();
-      this._windowStateRestorer.recordAboveMutation(terminalWindow);
+      appWindow.unmake_above();
+      this._windowStateRestorer.recordAboveMutation(appWindow);
       return;
     }
 
-    terminalWindow.make_above();
-    this._windowStateRestorer.recordAboveMutation(terminalWindow);
+    appWindow.make_above();
+    this._windowStateRestorer.recordAboveMutation(appWindow);
   }
 
   /**

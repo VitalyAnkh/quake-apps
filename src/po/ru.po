@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: unnamed project\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2025-08-01 19:16+0300\n"
+"POT-Creation-Date: 2026-07-01 00:34+0800\n"
 "PO-Revision-Date: 2025-08-01 19:18+0300\n"
 "Last-Translator: Fraxinus Acer\n"
 "Language-Team: Russian\n"
@@ -20,236 +20,485 @@ msgstr ""
 "n%10<=4 && (n%100<10 || n%100>=20) ? 1 : 2);\n"
 "X-Generator: Poedit 3.6\n"
 
-#: ../src/extension.js:68
-msgid "Select an application in Quake Terminal preferences."
-msgstr "Выбрать приложение для настроек Quake Terminal."
+#: src/prefs.js:55
+msgid "Quake Profiles"
+msgstr ""
 
-#: ../src/prefs.js:164
-msgid "Quake Terminal Settings"
-msgstr "Настройки Quake Terminal"
+#: src/prefs.js:59
+msgid "Profiles"
+msgstr ""
 
-#: ../src/prefs.js:168
-msgid "Application"
+#: src/prefs.js:135
+#, fuzzy
+msgid "Application not found"
 msgstr "Приложение"
 
-#: ../src/prefs.js:181
-msgid "Terminal Application"
-msgstr "Приложение терминала"
-
-#: ../src/prefs.js:267
-msgid "Launch Options"
-msgstr "Параметры запуска"
-
-#: ../src/prefs.js:269
-msgid ""
-"Optional command-line arguments to customize how the terminal starts for "
-"this application. For example: -o font_size=18"
-msgstr ""
-"Необязательные аргументы командной строки, позволяющие настроить запуск "
-"терминала для данного приложения. Например: -o font_size=18"
-
-#: ../src/prefs.js:341
-msgid "General"
-msgstr "Общие"
-
-#: ../src/prefs.js:349
-msgid "Toggle Shortcut"
-msgstr "Вызов комбинацией клавиш"
-
-#: ../src/prefs.js:350
-#: ../src/schemas/org.gnome.shell.extensions.quake-terminal.gschema.xml:12
-msgid "Shortcut to activate the terminal application"
-msgstr "Комбинация клавиш для вызова приложения терминала"
-
-#: ../src/prefs.js:354
-msgid "Select a shortcut"
-msgstr "Выберете комбинацию клавиш"
-
-#: ../src/prefs.js:368
-msgid "Enter new shortcut to toggle Quake Terminal"
-msgstr "Введите новую комбинацию клавиш для вызова Quake Terminal"
-
-#: ../src/prefs.js:378
-msgid "Set Shortcut"
+#: src/prefs.js:138
+#, fuzzy
+msgid "No shortcut"
 msgstr "Установить комбинацию клавш"
 
-#: ../src/prefs.js:430
-#: ../src/schemas/org.gnome.shell.extensions.quake-terminal.gschema.xml:47
-msgid "Auto Hide Terminal"
-msgstr "Авто скрытие терминала"
-
-#: ../src/prefs.js:432
-#: ../src/schemas/org.gnome.shell.extensions.quake-terminal.gschema.xml:48
-msgid "When enabled, this hides the Terminal window when it loses focus"
-msgstr "Когда включено окно терминала скрывается, когда теряется фокус"
-
-#: ../src/prefs.js:446
-#: ../src/schemas/org.gnome.shell.extensions.quake-terminal.gschema.xml:32
-msgid "Show on the current Display"
-msgstr "Отобразить на текущем мониторе"
-
-#: ../src/prefs.js:448
-#: ../src/schemas/org.gnome.shell.extensions.quake-terminal.gschema.xml:33
-msgid ""
-"When enabled, the Terminal will be shown on the Display that currently has "
-"the mouse pointer"
+#: src/prefs.js:279 src/prefs-profile-dialog.js:837
+msgid "Invalid Profile"
 msgstr ""
-"Когда эта функция включена, терминал будет появляться на дисплее, на который "
-"в данный момент наведен указатель мыши"
 
-#: ../src/prefs.js:462
-#: ../src/schemas/org.gnome.shell.extensions.quake-terminal.gschema.xml:37
-msgid "Show on the primary Display"
-msgstr "Отобразить на основном мониторе"
-
-#: ../src/prefs.js:464
-#: ../src/schemas/org.gnome.shell.extensions.quake-terminal.gschema.xml:38
-msgid ""
-"When enabled, the Terminal will be shown on the Display set as Primary in "
-"Gnome Display settings"
+#: src/prefs.js:283 src/prefs-profile-dialog.js:841
+msgid "Close"
 msgstr ""
-"Если эта включено, терминал будет отображаться на дисплее, установленном в "
-"качестве основного в настройках дисплея Gnome"
 
-#: ../src/prefs.js:493
-#: ../src/schemas/org.gnome.shell.extensions.quake-terminal.gschema.xml:42
-msgid "Display"
-msgstr "Монитор"
+#: src/prefs.js:331
+msgid "No profiles configured"
+msgstr ""
 
-#: ../src/prefs.js:494
-msgid "Which display should the terminal be rendered on"
-msgstr "На каком дисплее должен отображаться терминал"
+#: src/prefs.js:332
+msgid "Add a profile to bind an application and shortcut."
+msgstr ""
 
-#: ../src/prefs.js:545
-msgid "Animation Time"
-msgstr "Время анимации"
+#: src/prefs.js:345
+msgid "Profiles data could not be loaded"
+msgstr ""
 
-#: ../src/prefs.js:546
-#: ../src/schemas/org.gnome.shell.extensions.quake-terminal.gschema.xml:58
-msgid "Duration of the dropdown animation in milliseconds"
-msgstr "Продолжительность анимации выпадания, в миллисекундах"
+#: src/prefs.js:361 src/prefs-profile-dialog.js:380
+#: src/prefs-profile-dialog.js:402
+msgid "Add Profile"
+msgstr ""
 
-#: ../src/prefs.js:564
-msgid "Position"
-msgstr "Расположение"
+#: src/prefs.js:362
+msgid "Create a new application shortcut profile"
+msgstr ""
 
-#: ../src/prefs.js:571
-msgid "Vertical Size"
-msgstr "Размер по вертикали"
-
-#: ../src/prefs.js:572
-msgid "Terminal vertical distance as a percentage"
-msgstr "Вертикальный размер терминала в процентах"
-
-#: ../src/prefs.js:591
-msgid "Horizontal Size"
-msgstr "Горизонтальный размер"
-
-#: ../src/prefs.js:592
-msgid "Terminal horizontal distance as a percentage"
-msgstr "Горизонтальный размер терминала в процентах"
-
-#: ../src/prefs.js:614
+#: src/prefs-profile-dialog.js:39
 msgid "Left"
 msgstr "Слева"
 
-#: ../src/prefs.js:614
+#: src/prefs-profile-dialog.js:40
 msgid "Right"
 msgstr "Справа"
 
-#: ../src/prefs.js:614
+#: src/prefs-profile-dialog.js:41
 msgid "Center"
 msgstr "По центру"
 
-#: ../src/prefs.js:621
-msgid "Horizontal Alignment"
-msgstr "Горизонтальное выравнивание"
+#: src/prefs-profile-dialog.js:45
+#, fuzzy
+msgid "Selected Display"
+msgstr "Монитор"
 
-#: ../src/prefs.js:622
-#: ../src/schemas/org.gnome.shell.extensions.quake-terminal.gschema.xml:28
-msgid "Control the value for horizontal alignment"
-msgstr "Задайте значение для выравнивания по горизонтали"
+#: src/prefs-profile-dialog.js:46
+#, fuzzy
+msgid "Current Display"
+msgstr "Отобразить на текущем мониторе"
 
-#: ../src/prefs.js:640
-#: ../src/schemas/org.gnome.shell.extensions.quake-terminal.gschema.xml:52
+#: src/prefs-profile-dialog.js:47
+#, fuzzy
+msgid "Primary Display"
+msgstr "Отобразить на основном мониторе"
+
+#: src/prefs-profile-dialog.js:48
+#, fuzzy
+msgid "Leftmost Display"
+msgstr "Монитор"
+
+#: src/prefs-profile-dialog.js:49
+#, fuzzy
+msgid "Center Display"
+msgstr "Монитор"
+
+#: src/prefs-profile-dialog.js:50
+msgid "Rightmost Display"
+msgstr ""
+
+#: src/prefs-profile-dialog.js:163
+msgid "Each profile must use a different application."
+msgstr ""
+
+#: src/prefs-profile-dialog.js:164
+msgid "Each profile must use a different shortcut."
+msgstr ""
+
+#: src/prefs-profile-dialog.js:165
+msgid "Choose an application for every profile."
+msgstr ""
+
+#: src/prefs-profile-dialog.js:166
+msgid "Choose a shortcut for every profile."
+msgstr ""
+
+#: src/prefs-profile-dialog.js:167
+msgid "Profile data is missing an internal identifier."
+msgstr ""
+
+#: src/prefs-profile-dialog.js:170
+msgid "Profile data contains duplicate internal identifiers."
+msgstr ""
+
+#: src/prefs-profile-dialog.js:175
+msgid "Profile enabled state is invalid; edit the profile before toggling it."
+msgstr ""
+
+#: src/prefs-profile-dialog.js:178
+msgid "Profile data contains an invalid field value."
+msgstr ""
+
+#: src/prefs-profile-dialog.js:179
+msgid "Too many profiles are configured."
+msgstr ""
+
+#: src/prefs-profile-dialog.js:180
+msgid "Profile data contains an invalid profile entry."
+msgstr ""
+
+#: src/prefs-profile-dialog.js:181
+msgid "Profile data must be a list."
+msgstr ""
+
+#: src/prefs-profile-dialog.js:182
+msgid "Profile data is not valid JSON."
+msgstr ""
+
+#: src/prefs-profile-dialog.js:183
+msgid "Choose a valid keyboard shortcut."
+msgstr ""
+
+#: src/prefs-profile-dialog.js:187
+msgid ""
+"Profiles changed while this editor was open. Reopen the profile and try "
+"again."
+msgstr ""
+
+#: src/prefs-profile-dialog.js:203
+msgid "Profile validation failed"
+msgstr ""
+
+#: src/prefs-profile-dialog.js:245
+#, fuzzy
+msgid "Enter new shortcut for this profile"
+msgstr "Введите новую комбинацию клавиш для вызова Quake Apps"
+
+#: src/prefs-profile-dialog.js:253
+msgid "Set Shortcut"
+msgstr "Установить комбинацию клавш"
+
+#: src/prefs-profile-dialog.js:310 src/prefs-profile-dialog.js:320
+#: src/prefs-profile-dialog.js:425
+#, fuzzy
+msgid "Select Application"
+msgstr "Приложение"
+
+#: src/prefs-profile-dialog.js:380 src/prefs-profile-dialog.js:402
+msgid "Edit Profile"
+msgstr ""
+
+#: src/prefs-profile-dialog.js:420 src/prefs-profile-dialog.js:424
+msgid "Application"
+msgstr "Приложение"
+
+#: src/prefs-profile-dialog.js:434
+#, fuzzy
+msgid "Shortcut"
+msgstr "Установить комбинацию клавш"
+
+#: src/prefs-profile-dialog.js:435
+#, fuzzy
+msgid "Shortcut to activate this profile"
+msgstr "Комбинация клавиш для вызова приложения терминала"
+
+#: src/prefs-profile-dialog.js:440
+msgid "Select a shortcut"
+msgstr "Выберете комбинацию клавиш"
+
+#: src/prefs-profile-dialog.js:466
+msgid "Window"
+msgstr ""
+
+#: src/prefs-profile-dialog.js:471
+msgid "Vertical Size"
+msgstr "Размер по вертикали"
+
+#: src/prefs-profile-dialog.js:472
+msgid "Window height as a percentage of the display"
+msgstr ""
+
+#: src/prefs-profile-dialog.js:481
+msgid "Horizontal Size"
+msgstr "Горизонтальный размер"
+
+#: src/prefs-profile-dialog.js:482
+msgid "Window width as a percentage of the display"
+msgstr ""
+
+#: src/prefs-profile-dialog.js:494
+msgid "Animation Time"
+msgstr "Время анимации"
+
+#: src/prefs-profile-dialog.js:495
+msgid "Duration of the dropdown animation in milliseconds"
+msgstr "Продолжительность анимации выпадания, в миллисекундах"
+
+#: src/prefs-profile-dialog.js:504
+#, fuzzy
+msgid "Auto Hide"
+msgstr "Авто скрытие терминала"
+
+#: src/prefs-profile-dialog.js:505
+#, fuzzy
+msgid "Hide the window when it loses focus"
+msgstr "Когда включено окно терминала скрывается, когда теряется фокус"
+
+#: src/prefs-profile-dialog.js:511
 msgid "Always On Top"
 msgstr "Всегда вверху"
 
-#: ../src/prefs.js:642
-#: ../src/schemas/org.gnome.shell.extensions.quake-terminal.gschema.xml:53
-msgid ""
-"When enabled, terminal window will appear on top of all other non-topmost "
-"windows"
+#: src/prefs-profile-dialog.js:512
+msgid "Show above other non-topmost windows"
 msgstr ""
-"Если включено, окно терминала появится поверх всех остальных окон, не "
-"закреплённых всегда сверху"
 
-#: ../src/prefs.js:656
-msgid "Hide In Certain Modes"
-msgstr "Скрывать в режиме обзора"
+#: src/prefs-profile-dialog.js:518
+msgid "Hide In Overview and Alt-Tab"
+msgstr ""
 
-#: ../src/prefs.js:658
-#: ../src/schemas/org.gnome.shell.extensions.quake-terminal.gschema.xml:63
-msgid ""
-"When enabled, the terminal window will not appear in overview mode or when "
-"using Alt+Tab."
+#: src/prefs-profile-dialog.js:519
+#, fuzzy
+msgid "Do not show this window in overview mode or Alt+Tab"
 msgstr ""
 "Если включено, окно терминала не будет отображаться в режиме обзора или при "
 "использовании комбинации клавиш Alt+Tab."
 
-#: ../src/schemas/org.gnome.shell.extensions.quake-terminal.gschema.xml:6
-msgid "Terminal App"
-msgstr "Приложение терминала"
-
-#: ../src/schemas/org.gnome.shell.extensions.quake-terminal.gschema.xml:7
-msgid ""
-"The application path used as a reference when initializing a new terminal"
+#: src/prefs-profile-dialog.js:535
+msgid "Advanced"
 msgstr ""
-"Путь к приложению, используемый в качестве ссылки при инициализации нового "
-"терминала"
 
-#: ../src/schemas/org.gnome.shell.extensions.quake-terminal.gschema.xml:11
-msgid "Toggle Terminal"
-msgstr "Переключение терминала"
+#: src/prefs-profile-dialog.js:539
+msgid "Launch Options"
+msgstr "Параметры запуска"
 
-#: ../src/schemas/org.gnome.shell.extensions.quake-terminal.gschema.xml:16
-msgid "Terminal Vertical Size"
-msgstr "Размер терминала по вертикали"
-
-#: ../src/schemas/org.gnome.shell.extensions.quake-terminal.gschema.xml:17
-msgid "Specify the vertical size of the terminal in percentage"
-msgstr "Укажите вертикальный размер терминала в процентах"
-
-#: ../src/schemas/org.gnome.shell.extensions.quake-terminal.gschema.xml:21
-msgid "Terminal Horizontal Size"
-msgstr "Горизонтальный размер терминала"
-
-#: ../src/schemas/org.gnome.shell.extensions.quake-terminal.gschema.xml:22
-msgid "Specify the horizontal size of the terminal in percentage"
-msgstr "Укажите горизонтальный размер терминала в процентах"
-
-#: ../src/schemas/org.gnome.shell.extensions.quake-terminal.gschema.xml:27
-msgid "Terminal Horizontal Alignment"
-msgstr "Выравнивание терминала по гризонтали"
-
-#: ../src/schemas/org.gnome.shell.extensions.quake-terminal.gschema.xml:43
-msgid "Specify the display where the terminal should be rendered"
-msgstr "Укажите дисплей, на котором должен отображаться терминал"
-
-#: ../src/schemas/org.gnome.shell.extensions.quake-terminal.gschema.xml:57
-msgid "Animation time"
-msgstr "Время анимации"
-
-#: ../src/schemas/org.gnome.shell.extensions.quake-terminal.gschema.xml:62
-msgid "Hide terminal window in certain modes"
-msgstr "Скрывать теминал в режиме обзора"
-
-#: ../src/schemas/org.gnome.shell.extensions.quake-terminal.gschema.xml:67
-msgid "Terminal launch arguments per application"
-msgstr "Аргументы запуска терминала для каждого приложения"
-
-#: ../src/schemas/org.gnome.shell.extensions.quake-terminal.gschema.xml:68
-msgid "Dictionary mapping application IDs to their terminal launch arguments"
+#: src/prefs-profile-dialog.js:555 src/prefs-profile-dialog.js:559
+msgid "Save Profile"
 msgstr ""
-"Словарь сопоставляет идентификаторы приложений с их аргументами запуска в "
-"терминале"
+
+#: src/prefs-profile-dialog.js:560
+msgid "Validate and store this profile"
+msgstr ""
+
+#: src/prefs-profile-dialog.js:654
+msgid "Horizontal Alignment"
+msgstr "Горизонтальное выравнивание"
+
+#: src/prefs-profile-dialog.js:655
+#, fuzzy
+msgid "Control the horizontal window position"
+msgstr "Задайте значение для выравнивания по горизонтали"
+
+#: src/prefs-profile-dialog.js:685
+msgid "Monitor Mode"
+msgstr ""
+
+#: src/prefs-profile-dialog.js:686
+msgid "Choose how this profile selects a display"
+msgstr ""
+
+#: src/prefs-profile-dialog.js:718
+#, fuzzy
+msgid "Display 1"
+msgstr "Монитор"
+
+#: src/prefs-profile-dialog.js:736 src/prefs-profile-dialog.js:917
+msgid "Display"
+msgstr "Монитор"
+
+#: src/prefs-profile-dialog.js:737
+msgid "Display used when monitor mode is Selected Display"
+msgstr ""
+
+#: src/prefs-profile-dialog.js:931
+#, fuzzy
+msgid "Unknown Application"
+msgstr "Приложение"
+
+#: src/schemas/org.gnome.shell.extensions.quake-apps.gschema.xml:6
+msgid "App Profiles"
+msgstr ""
+
+#: src/schemas/org.gnome.shell.extensions.quake-apps.gschema.xml:7
+msgid "JSON serialized list of app profiles managed by Quake Apps"
+msgstr ""
+
+#: src/schemas/org.gnome.shell.extensions.quake-apps.gschema.xml:11
+#, fuzzy
+msgid "Profile Shortcut Slot 0"
+msgstr "Вызов комбинацией клавиш"
+
+#: src/schemas/org.gnome.shell.extensions.quake-apps.gschema.xml:12
+msgid "Internal keybinding slot 0 used for profile-specific app shortcuts"
+msgstr ""
+
+#: src/schemas/org.gnome.shell.extensions.quake-apps.gschema.xml:16
+#, fuzzy
+msgid "Profile Shortcut Slot 1"
+msgstr "Вызов комбинацией клавиш"
+
+#: src/schemas/org.gnome.shell.extensions.quake-apps.gschema.xml:17
+msgid "Internal keybinding slot 1 used for profile-specific app shortcuts"
+msgstr ""
+
+#: src/schemas/org.gnome.shell.extensions.quake-apps.gschema.xml:21
+#, fuzzy
+msgid "Profile Shortcut Slot 2"
+msgstr "Вызов комбинацией клавиш"
+
+#: src/schemas/org.gnome.shell.extensions.quake-apps.gschema.xml:22
+msgid "Internal keybinding slot 2 used for profile-specific app shortcuts"
+msgstr ""
+
+#: src/schemas/org.gnome.shell.extensions.quake-apps.gschema.xml:26
+#, fuzzy
+msgid "Profile Shortcut Slot 3"
+msgstr "Вызов комбинацией клавиш"
+
+#: src/schemas/org.gnome.shell.extensions.quake-apps.gschema.xml:27
+msgid "Internal keybinding slot 3 used for profile-specific app shortcuts"
+msgstr ""
+
+#: src/schemas/org.gnome.shell.extensions.quake-apps.gschema.xml:31
+#, fuzzy
+msgid "Profile Shortcut Slot 4"
+msgstr "Вызов комбинацией клавиш"
+
+#: src/schemas/org.gnome.shell.extensions.quake-apps.gschema.xml:32
+msgid "Internal keybinding slot 4 used for profile-specific app shortcuts"
+msgstr ""
+
+#: src/schemas/org.gnome.shell.extensions.quake-apps.gschema.xml:36
+#, fuzzy
+msgid "Profile Shortcut Slot 5"
+msgstr "Вызов комбинацией клавиш"
+
+#: src/schemas/org.gnome.shell.extensions.quake-apps.gschema.xml:37
+msgid "Internal keybinding slot 5 used for profile-specific app shortcuts"
+msgstr ""
+
+#: src/schemas/org.gnome.shell.extensions.quake-apps.gschema.xml:41
+#, fuzzy
+msgid "Profile Shortcut Slot 6"
+msgstr "Вызов комбинацией клавиш"
+
+#: src/schemas/org.gnome.shell.extensions.quake-apps.gschema.xml:42
+msgid "Internal keybinding slot 6 used for profile-specific app shortcuts"
+msgstr ""
+
+#: src/schemas/org.gnome.shell.extensions.quake-apps.gschema.xml:46
+#, fuzzy
+msgid "Profile Shortcut Slot 7"
+msgstr "Вызов комбинацией клавиш"
+
+#: src/schemas/org.gnome.shell.extensions.quake-apps.gschema.xml:47
+msgid "Internal keybinding slot 7 used for profile-specific app shortcuts"
+msgstr ""
+
+#: src/schemas/org.gnome.shell.extensions.quake-apps.gschema.xml:51
+#, fuzzy
+msgid "Profile Shortcut Slot 8"
+msgstr "Вызов комбинацией клавиш"
+
+#: src/schemas/org.gnome.shell.extensions.quake-apps.gschema.xml:52
+msgid "Internal keybinding slot 8 used for profile-specific app shortcuts"
+msgstr ""
+
+#: src/schemas/org.gnome.shell.extensions.quake-apps.gschema.xml:56
+#, fuzzy
+msgid "Profile Shortcut Slot 9"
+msgstr "Вызов комбинацией клавиш"
+
+#: src/schemas/org.gnome.shell.extensions.quake-apps.gschema.xml:57
+msgid "Internal keybinding slot 9 used for profile-specific app shortcuts"
+msgstr ""
+
+#: src/schemas/org.gnome.shell.extensions.quake-apps.gschema.xml:61
+#, fuzzy
+msgid "Profile Shortcut Slot 10"
+msgstr "Вызов комбинацией клавиш"
+
+#: src/schemas/org.gnome.shell.extensions.quake-apps.gschema.xml:62
+msgid "Internal keybinding slot 10 used for profile-specific app shortcuts"
+msgstr ""
+
+#: src/schemas/org.gnome.shell.extensions.quake-apps.gschema.xml:66
+#, fuzzy
+msgid "Profile Shortcut Slot 11"
+msgstr "Вызов комбинацией клавиш"
+
+#: src/schemas/org.gnome.shell.extensions.quake-apps.gschema.xml:67
+msgid "Internal keybinding slot 11 used for profile-specific app shortcuts"
+msgstr ""
+
+#: src/schemas/org.gnome.shell.extensions.quake-apps.gschema.xml:71
+#, fuzzy
+msgid "Profile Shortcut Slot 12"
+msgstr "Вызов комбинацией клавиш"
+
+#: src/schemas/org.gnome.shell.extensions.quake-apps.gschema.xml:72
+msgid "Internal keybinding slot 12 used for profile-specific app shortcuts"
+msgstr ""
+
+#: src/schemas/org.gnome.shell.extensions.quake-apps.gschema.xml:76
+#, fuzzy
+msgid "Profile Shortcut Slot 13"
+msgstr "Вызов комбинацией клавиш"
+
+#: src/schemas/org.gnome.shell.extensions.quake-apps.gschema.xml:77
+msgid "Internal keybinding slot 13 used for profile-specific app shortcuts"
+msgstr ""
+
+#: src/schemas/org.gnome.shell.extensions.quake-apps.gschema.xml:81
+#, fuzzy
+msgid "Profile Shortcut Slot 14"
+msgstr "Вызов комбинацией клавиш"
+
+#: src/schemas/org.gnome.shell.extensions.quake-apps.gschema.xml:82
+msgid "Internal keybinding slot 14 used for profile-specific app shortcuts"
+msgstr ""
+
+#: src/schemas/org.gnome.shell.extensions.quake-apps.gschema.xml:86
+#, fuzzy
+msgid "Profile Shortcut Slot 15"
+msgstr "Вызов комбинацией клавиш"
+
+#: src/schemas/org.gnome.shell.extensions.quake-apps.gschema.xml:87
+msgid "Internal keybinding slot 15 used for profile-specific app shortcuts"
+msgstr ""
+
+#: src/schemas/org.gnome.shell.extensions.quake-apps.gschema.xml:91
+#, fuzzy
+msgid "Profile Shortcut Slot 16"
+msgstr "Вызов комбинацией клавиш"
+
+#: src/schemas/org.gnome.shell.extensions.quake-apps.gschema.xml:92
+msgid "Internal keybinding slot 16 used for profile-specific app shortcuts"
+msgstr ""
+
+#: src/schemas/org.gnome.shell.extensions.quake-apps.gschema.xml:96
+#, fuzzy
+msgid "Profile Shortcut Slot 17"
+msgstr "Вызов комбинацией клавиш"
+
+#: src/schemas/org.gnome.shell.extensions.quake-apps.gschema.xml:97
+msgid "Internal keybinding slot 17 used for profile-specific app shortcuts"
+msgstr ""
+
+#: src/schemas/org.gnome.shell.extensions.quake-apps.gschema.xml:101
+#, fuzzy
+msgid "Profile Shortcut Slot 18"
+msgstr "Вызов комбинацией клавиш"
+
+#: src/schemas/org.gnome.shell.extensions.quake-apps.gschema.xml:102
+msgid "Internal keybinding slot 18 used for profile-specific app shortcuts"
+msgstr ""
+
+#: src/schemas/org.gnome.shell.extensions.quake-apps.gschema.xml:106
+#, fuzzy
+msgid "Profile Shortcut Slot 19"
+msgstr "Вызов комбинацией клавиш"
+
+#: src/schemas/org.gnome.shell.extensions.quake-apps.gschema.xml:107
+msgid "Internal keybinding slot 19 used for profile-specific app shortcuts"
+msgstr ""

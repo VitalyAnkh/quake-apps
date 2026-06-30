@@ -1,22 +1,22 @@
 {
-  "name": "quake-terminal",
-  "description": "Quickly launch a terminal in Quake mode using a keyboard shortcut",
-  "version": "1.2.3",
+  "name": "quake-apps",
+  "description": "Assign Quake-style hotkeys and window behavior to desktop app profiles",
+  "version": "1.0.0",
   "private": true,
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/diegodario88/quake-terminal"
+    "url": "git+https://github.com/VitalyAnkh/quake-apps"
   },
   "author": "Diego Dario",
   "license": "LGPL-3.0-or-later",
   "type": "module",
   "bugs": {
-    "url": "https://github.com/diegodario88/quake-terminal/issues"
+    "url": "https://github.com/VitalyAnkh/quake-apps/issues"
   },
   "engines": {
     "node": ">=22"
   },
-  "homepage": "https://github.com/diegodario88/quake-terminal#readme",
+  "homepage": "https://github.com/VitalyAnkh/quake-apps#readme",
   "sideEffects": false,
   "scripts": {
     "test": "node --test",

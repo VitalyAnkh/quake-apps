@@ -1,5 +1,5 @@
 /*
- * Quake Terminal for GNOME Shell 45+
+ * Quake Apps for GNOME Shell 45+
  * Copyright 2025 Diego Dario
  *
  * This program is free software: you can redistribute it and/or modify
@@ -40,11 +40,11 @@ import { ShellPatchCoordinator } from "./shell-patch-coordinator.js";
 const PROFILE_ACTION_MODES =
   Shell.ActionMode.NORMAL | Shell.ActionMode.OVERVIEW | Shell.ActionMode.POPUP;
 
-export default class QuakeTerminalExtension extends Extension {
+export default class QuakeAppsExtension extends Extension {
   enable() {
     this._isEnabled = true;
     this._isDisposed = false;
-    this._runtimeGeneration = Symbol("quake-terminal-runtime");
+    this._runtimeGeneration = Symbol("quake-apps-runtime");
     this._settings = this.getSettings();
     this._appSystem = Shell.AppSystem.get_default();
     this._profiles = [];
@@ -85,7 +85,7 @@ export default class QuakeTerminalExtension extends Extension {
         callback();
       } catch (error) {
         console.warn(
-          `Quake Terminal disable cleanup failed while ${description}: ${error}`
+          `Quake Apps disable cleanup failed while ${description}: ${error}`
         );
       }
     };
@@ -98,10 +98,6 @@ export default class QuakeTerminalExtension extends Extension {
           );
         }
       }
-
-      cleanupStep("removing legacy terminal shortcut", () =>
-        this._bindingController?.removeLegacyTerminalShortcut()
-      );
 
       cleanupStep("clearing profile shortcut slots", () =>
         this._bindingController?.clearProfileShortcutSlots()
@@ -183,9 +179,7 @@ export default class QuakeTerminalExtension extends Extension {
 
     if (!validationResult.valid) {
       for (const error of validationResult.errors) {
-        console.warn(
-          `Invalid Quake Terminal profile: ${JSON.stringify(error)}`
-        );
+        console.warn(`Invalid Quake Apps profile: ${JSON.stringify(error)}`);
       }
     }
 
@@ -214,7 +208,7 @@ export default class QuakeTerminalExtension extends Extension {
             this._getRetriableQuakeModesByProfileId()
           );
           console.warn(
-            `Unable to apply Quake Terminal profile action ${JSON.stringify(action)}: ${error}`
+            `Unable to apply Quake Apps profile action ${JSON.stringify(action)}: ${error}`
           );
         }
       }
@@ -222,7 +216,7 @@ export default class QuakeTerminalExtension extends Extension {
       try {
         this._bindingController.sweepProfileShortcutSlots();
       } catch (error) {
-        console.warn(`Unable to sweep Quake Terminal shortcut slots: ${error}`);
+        console.warn(`Unable to sweep Quake Apps shortcut slots: ${error}`);
       }
     }
   }
@@ -313,7 +307,7 @@ export default class QuakeTerminalExtension extends Extension {
 
       default:
         console.warn(
-          `Unknown Quake Terminal profile action: ${JSON.stringify(action)}`
+          `Unknown Quake Apps profile action: ${JSON.stringify(action)}`
         );
         return false;
     }
@@ -422,7 +416,7 @@ export default class QuakeTerminalExtension extends Extension {
           this._getRetriableQuakeModesByProfileId()
         );
         console.warn(
-          `Unable to destroy stale Quake Terminal profile ${profileId} before hotkey toggle: ${error}`
+          `Unable to destroy stale Quake Apps profile ${profileId} before hotkey toggle: ${error}`
         );
         return;
       }

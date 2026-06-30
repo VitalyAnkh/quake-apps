@@ -1,5 +1,5 @@
 /*
- * Quake Terminal for GNOME Shell 45+
+ * Quake Apps for GNOME Shell 45+
  * Copyright 2025 Diego Dario
  *
  * This program is free software: you can redistribute it and/or modify
@@ -79,7 +79,7 @@ export class ShellPatchCoordinator {
       Main.wm._shouldAnimateActor = this._originalShouldAnimateActor;
     } else if (this._installed) {
       console.warn(
-        "Quake Terminal shell patch restore skipped because patch owner changed."
+        "Quake Apps shell patch restore skipped because patch owner changed."
       );
     }
 

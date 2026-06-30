@@ -1,53 +1,56 @@
 /* eslint jsdoc/require-jsdoc: off */
 
-import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-import { describe, it } from 'node:test';
-import { URL } from 'node:url';
-import { PendingProfileActions } from '../src/pending-profile-actions.js';
-import { diffProfiles } from '../src/profile-diff.js';
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { describe, it } from "node:test";
+import { URL } from "node:url";
+import { PendingProfileActions } from "../src/pending-profile-actions.js";
+import { diffProfiles } from "../src/profile-diff.js";
 
 function loadExtensionClass() {
-  const sourceUrl = new URL('../src/extension.js', import.meta.url);
-  const source = readFileSync(sourceUrl, 'utf8')
-    .replace(/^import[\s\S]*?;\n/gm, '')
+  const sourceUrl = new URL("../src/extension.js", import.meta.url);
+  const source = readFileSync(sourceUrl, "utf8")
+    .replace(/^import[\s\S]*?;\n/gm, "")
     .replace(
-      'export default class QuakeTerminalExtension',
-      'class QuakeTerminalExtension'
+      "export default class QuakeAppsExtension",
+      "class QuakeAppsExtension"
     );
   const compile = new Function(
-    'Meta',
-    'Shell',
-    'Extension',
-    '_',
-    'Main',
-    'isHotkeyRuntimeReady',
-    'PendingProfileActions',
-    'ProfileBindingController',
-    'diffProfiles',
-    'loadProfiles',
-    'getValidRuntimeProfiles',
-    'validateProfiles',
-    'QuakeMode',
-    'ShellPatchCoordinator',
-    `${source}\nreturn QuakeTerminalExtension;`
+    "Meta",
+    "Shell",
+    "Extension",
+    "_",
+    "Main",
+    "isHotkeyRuntimeReady",
+    "PendingProfileActions",
+    "ProfileBindingController",
+    "diffProfiles",
+    "loadProfiles",
+    "getValidRuntimeProfiles",
+    "validateProfiles",
+    "QuakeMode",
+    "ShellPatchCoordinator",
+    `${source}\nreturn QuakeAppsExtension;`
   );
 
   return compile(
-    { KeyBindingFlags: { IGNORE_AUTOREPEAT: 1 }, KeyBindingAction: { NONE: 0 } },
+    {
+      KeyBindingFlags: { IGNORE_AUTOREPEAT: 1 },
+      KeyBindingAction: { NONE: 0 },
+    },
     {
       ActionMode: { NORMAL: 1, OVERVIEW: 2, POPUP: 4 },
       AppSystem: { get_default: () => ({}) },
     },
     class Extension {},
-    message => message,
+    (message) => message,
     { notify() {}, wm: {} },
     () => true,
     PendingProfileActions,
     class ProfileBindingController {},
     diffProfiles,
     () => [],
-    profiles => profiles,
+    (profiles) => profiles,
     () => ({ errors: [], valid: true }),
     FakeQuakeMode,
     class ShellPatchCoordinator {}
@@ -56,9 +59,9 @@ function loadExtensionClass() {
 
 class FakeQuakeMode {
   static LIFECYCLE = {
-    CREATED_ACTOR: 'created-actor',
-    DEAD: 'dead',
-    STARTING: 'starting',
+    CREATED_ACTOR: "created-actor",
+    DEAD: "dead",
+    STARTING: "starting",
   };
 
   static instances = [];
@@ -68,7 +71,7 @@ class FakeQuakeMode {
     this.profile = runtimeProfile;
     this.patchCoordinator = patchCoordinator;
     this.toggleCalls = 0;
-    this._internalState = 'ready';
+    this._internalState = "ready";
     FakeQuakeMode.instances.push(this);
   }
 
@@ -81,7 +84,7 @@ function createTrackedMode(destroyErrors = []) {
   return {
     destroyCalls: 0,
     toggleCalls: 0,
-    _internalState: 'ready',
+    _internalState: "ready",
     destroy() {
       this.destroyCalls += 1;
 
@@ -99,13 +102,13 @@ function createTrackedMode(destroyErrors = []) {
 function createExtension(overrides = {}) {
   const ExtensionClass = loadExtensionClass();
   const extension = Object.create(ExtensionClass.prototype);
-  const runtimeGeneration = Symbol('runtime');
+  const runtimeGeneration = Symbol("runtime");
 
   return {
     extension: Object.assign(extension, {
-      _appSystem: { lookup_app: appId => ({ appId }) },
+      _appSystem: { lookup_app: (appId) => ({ appId }) },
       _bindingController: {
-        includeMissingRegistrationActions: actions => actions,
+        includeMissingRegistrationActions: (actions) => actions,
         sweepProfileShortcutSlots() {},
       },
       _isDisposed: false,
@@ -126,11 +129,11 @@ function createExtension(overrides = {}) {
 
 function profile(overrides = {}) {
   return {
-    appId: 'org.example.Old.desktop',
+    appId: "org.example.Old.desktop",
     enabled: true,
-    id: 'p_task8',
-    launchArgs: '',
-    shortcut: '<Super>q',
+    id: "p_task8",
+    launchArgs: "",
+    shortcut: "<Super>q",
     window: {},
     ...overrides,
   };
@@ -148,10 +151,10 @@ async function withMutedConsoleWarn(callback) {
   }
 }
 
-describe('extension pending destroy modes', () => {
-  it('removes a mode from the active registry before destroy can fail', () => {
-    const profileId = 'p_fail_destroy';
-    const mode = createTrackedMode([new Error('destroy failed')]);
+describe("extension pending destroy modes", () => {
+  it("removes a mode from the active registry before destroy can fail", () => {
+    const profileId = "p_fail_destroy";
+    const mode = createTrackedMode([new Error("destroy failed")]);
     const { extension } = createExtension({
       _quakeModesByProfileId: new Map([[profileId, mode]]),
     });
@@ -169,9 +172,9 @@ describe('extension pending destroy modes', () => {
     assert.equal(mode.destroyCalls, 1);
   });
 
-  it('keeps a failed destroy handle retryable and clears it after retry success', () => {
-    const profileId = 'p_retry_destroy';
-    const mode = createTrackedMode([new Error('destroy failed once')]);
+  it("keeps a failed destroy handle retryable and clears it after retry success", () => {
+    const profileId = "p_retry_destroy";
+    const mode = createTrackedMode([new Error("destroy failed once")]);
     const { extension } = createExtension({
       _quakeModesByProfileId: new Map([[profileId, mode]]),
     });
@@ -195,17 +198,17 @@ describe('extension pending destroy modes', () => {
     );
   });
 
-  it('does not toggle the old mode when hotkey fires while destroy is pending', async () => {
+  it("does not toggle the old mode when hotkey fires while destroy is pending", async () => {
     FakeQuakeMode.instances = [];
-    const profileId = 'p_hotkey_pending_destroy';
+    const profileId = "p_hotkey_pending_destroy";
     const oldProfile = profile({ id: profileId });
     const nextProfile = profile({
-      appId: 'org.example.New.desktop',
+      appId: "org.example.New.desktop",
       id: profileId,
     });
     const oldMode = createTrackedMode([
-      new Error('destroy still failing'),
-      new Error('destroy still failing'),
+      new Error("destroy still failing"),
+      new Error("destroy still failing"),
     ]);
     const { extension, runtimeGeneration } = createExtension({
       _profiles: [oldProfile],
@@ -219,8 +222,8 @@ describe('extension pending destroy modes', () => {
       await extension._handleProfileHotkey(
         profileId,
         runtimeGeneration,
-        'profile-shortcut-0',
-        Symbol('binding')
+        "profile-shortcut-0",
+        Symbol("binding")
       );
     });
 

@@ -1,5 +1,5 @@
 /*
- * Quake Terminal for GNOME Shell 45+
+ * Quake Apps for GNOME Shell 45+
  * Copyright 2025 Diego Dario
  *
  * This program is free software: you can redistribute it and/or modify
@@ -41,8 +41,8 @@ import {
   isShortcutAcceleratorStringValid,
 } from "./prefs-profile-dialog.js";
 
-/** Preferences entrypoint for the Quake Terminal extension. */
-export default class QuakeTerminalPreferences extends ExtensionPreferences {
+/** Preferences entrypoint for the Quake Apps extension. */
+export default class QuakeAppsPreferences extends ExtensionPreferences {
   /**
    * Fills the preferences window with profile-first settings UI.
    *

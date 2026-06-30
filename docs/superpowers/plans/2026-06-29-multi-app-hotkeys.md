@@ -33,7 +33,7 @@ Modify:
 
 - `package.json` — add `test` and `check` scripts.
 - `Makefile` — include new JS modules in `gnome-extensions pack` extra sources.
-- `src/schemas/org.gnome.shell.extensions.quake-terminal.gschema.xml` — add `profiles` string key with default `[]` and `profile-shortcut-0` through `profile-shortcut-19` internal `as` keys; keep legacy keys.
+- `src/schemas/org.gnome.shell.extensions.quake-apps.gschema.xml` — add `profiles` string key with default `[]` and `profile-shortcut-0` through `profile-shortcut-19` internal `as` keys; keep legacy keys.
 - `src/extension.js` — replace single-keybinding orchestration with profile orchestration.
 - `src/quake-mode.js` — consume profile config, profile actor names, launch-command helper, and patch coordinator.
 - `src/prefs.js` — replace single-app UI with profiles-first page and delegate dialogs to `prefs-profile-dialog.js`.
@@ -903,12 +903,12 @@ git commit -m "Extract tested launch command cleanup" -m "Move desktop Exec clea
 ### Task 5: Add schema key and packaging entries
 
 **Files:**
-- Modify: `src/schemas/org.gnome.shell.extensions.quake-terminal.gschema.xml`
+- Modify: `src/schemas/org.gnome.shell.extensions.quake-apps.gschema.xml`
 - Modify: `Makefile`
 
 - [ ] **Step 1: Add `profiles` schema key**
 
-Modify `src/schemas/org.gnome.shell.extensions.quake-terminal.gschema.xml` before `launch-args-map` or after it. Keep all legacy keys intact. Insert the `profiles` key and 20 internal shortcut slots. The slots are required because Mutter documents that `add_keybinding()` reads a string-array key named by the binding from the supplied GSettings schema.
+Modify `src/schemas/org.gnome.shell.extensions.quake-apps.gschema.xml` before `launch-args-map` or after it. Keep all legacy keys intact. Insert the `profiles` key and 20 internal shortcut slots. The slots are required because Mutter documents that `add_keybinding()` reads a string-array key named by the binding from the supplied GSettings schema.
 
 ```xml
     <key name="profiles" type="s">
@@ -956,13 +956,13 @@ make pack
 Expected:
 
 - `make compile` prints `Compiled schemas`.
-- `make pack` creates `quake-terminal@diegodario88.github.io.shell-extension.zip`.
+- `make pack` creates `quake-apps@vitalyankh.github.io.shell-extension.zip`.
 
 - [ ] **Step 4: Commit Task 5**
 
 ```bash
-git add Makefile src/schemas/org.gnome.shell.extensions.quake-terminal.gschema.xml src/schemas/gschemas.compiled quake-terminal@diegodario88.github.io.shell-extension.zip
-git commit -m "Add profile storage schema and package sources" -m "Make the approved profile collection available to extension and preferences code.\n\nConstraint: legacy keys remain for rollback but new runtime reads profiles\nRejected: deleting terminal-id and terminal-shortcut now | unnecessary compatibility risk\nConfidence: high\nScope-risk: narrow\nDirective: Keep future helper modules listed in the extension package\nTested: make compile; make pack\nNot-tested: runtime profile loading"
+git add Makefile src/schemas/org.gnome.shell.extensions.quake-apps.gschema.xml src/schemas/gschemas.compiled quake-apps@vitalyankh.github.io.shell-extension.zip
+git commit -m "Add profile storage schema and package sources" -m "Make the approved profile collection available to extension and preferences code.\n\nConstraint: new extension identity keeps only profile settings\nRejected: keeping old single-app settings | not needed for a new extension identity\nConfidence: high\nScope-risk: narrow\nDirective: Keep future helper modules listed in the extension package\nTested: make compile; make pack\nNot-tested: runtime profile loading"
 ```
 
 If the packed zip is normally ignored or not committed in this repository, omit it from `git add` after checking `git status --ignored` and commit only source/schema artifacts.
@@ -1142,7 +1142,7 @@ Set instance fields:
 this._terminal = terminal;
 this._profile = profile;
 this._patchCoordinator = patchCoordinator;
-this._actorName = `quake-terminal-${profile.id}`;
+this._actorName = `quake-apps-${profile.id}`;
 this._internalState = QuakeMode.LIFECYCLE.READY;
 ```
 
@@ -1264,8 +1264,8 @@ get monitorDisplayScreenIndex() {
 Replace actor-name checks and assignments:
 
 ```js
-actor.get_name() === 'quake-terminal'
-actor.set_name('quake-terminal')
+actor.get_name() === 'quake-apps'
+actor.set_name('quake-apps')
 ```
 
 with:
@@ -1358,7 +1358,7 @@ this._reloadProfiles();
 
 - [ ] **Step 2: Add profile loading helpers**
 
-Add methods to `QuakeTerminalExtension`:
+Add methods to `QuakeAppsExtension`:
 
 ```js
 _loadProfilesFromSettings() {
@@ -1989,7 +1989,7 @@ fillPreferencesWindow(window) {
 }
 ```
 
-Add helper methods to `QuakeTerminalPreferences`:
+Add helper methods to `QuakeAppsPreferences`:
 
 ```js
 _createProfileRow(window, settings, profiles, profile) {
@@ -2056,7 +2056,7 @@ Expected: lint and compile pass. If `Adw.PreferencesGroup.remove()` is unavailab
 
 ```bash
 git add src/prefs.js src/prefs-profile-dialog.js src/po/POTFILES.in
-git commit -m "Replace preferences with profile editor" -m "Expose arbitrary app profiles with per-profile shortcuts and window settings.\n\nConstraint: users must configure new profiles manually after upgrade\nRejected: keeping the legacy single terminal UI | it writes settings no longer used by runtime\nConfidence: medium\nScope-risk: broad\nDirective: Keep validation in profile-validation and storage writes through profile-store\nTested: npx eslint src/prefs.js src/prefs-profile-dialog.js; make compile\nNot-tested: visual preferences smoke"
+git commit -m "Replace preferences with profile editor" -m "Expose arbitrary app profiles with per-profile shortcuts and window settings.\n\nConstraint: users must configure new profiles manually after upgrade\nRejected: keeping the old single-app UI | it writes settings no longer used by runtime\nConfidence: medium\nScope-risk: broad\nDirective: Keep validation in profile-validation and storage writes through profile-store\nTested: npx eslint src/prefs.js src/prefs-profile-dialog.js; make compile\nNot-tested: visual preferences smoke"
 ```
 
 ---
@@ -2066,7 +2066,7 @@ git commit -m "Replace preferences with profile editor" -m "Expose arbitrary app
 **Files:**
 - Modify: `README.md`
 - Modify: `src/metadata.json`
-- Modify: `src/po/Quake-Terminal.pot` if strings are regenerated
+- Modify: `src/po/Quake-Apps.pot` if strings are regenerated
 - Modify: `src/po/ru.po` and `src/po/tr.po` only if maintainers expect checked-in translation updates
 
 - [ ] **Step 1: Update README product copy**
@@ -2074,7 +2074,7 @@ git commit -m "Replace preferences with profile editor" -m "Expose arbitrary app
 Change README overview and feature bullets from single terminal-only wording to profile wording. Use this wording:
 
 ```markdown
-The GNOME Shell Extension - Quake Terminal provides Quake-style drop-down windows for desktop applications. Configure one or more app profiles, assign each profile a shortcut, and tune each profile's size, position, launch arguments, and window behavior independently.
+The GNOME Shell Extension - Quake Apps provides Quake-style drop-down windows for desktop applications. Configure one or more app profiles, assign each profile a shortcut, and tune each profile's size, position, launch arguments, and window behavior independently.
 
 Key features include:
 
@@ -2084,7 +2084,7 @@ Key features include:
 - **Multi-Display Support:** Choose where each app profile appears on multi-monitor setups.
 ```
 
-Keep a note that the extension name remains “Quake Terminal” even though profiles can target arbitrary apps.
+Keep a note that the extension name remains “Quake Apps” even though profiles can target arbitrary apps.
 
 - [ ] **Step 2: Update metadata description**
 
@@ -2104,7 +2104,7 @@ Run:
 (cd src/po && ./update_strings.sh)
 ```
 
-Expected: `src/po/Quake-Terminal.pot` updates with new strings. If the script fails because `xgettext` is missing, record the exact error in `progress.md` and leave translation regeneration as a known local dependency gap.
+Expected: `src/po/Quake-Apps.pot` updates with new strings. If the script fails because `xgettext` is missing, record the exact error in `progress.md` and leave translation regeneration as a known local dependency gap.
 
 - [ ] **Step 4: Run full automated verification**
 
@@ -2120,7 +2120,7 @@ Expected:
 - `npm test` passes all Node tests.
 - `npx eslint .` passes.
 - `make compile` prints `Compiled schemas`.
-- `make pack` creates `quake-terminal@diegodario88.github.io.shell-extension.zip`.
+- `make pack` creates `quake-apps@vitalyankh.github.io.shell-extension.zip`.
 
 - [ ] **Step 5: Run manual GNOME smoke**
 
@@ -2163,8 +2163,8 @@ Expected:
 - [ ] **Step 7: Commit docs and verification updates**
 
 ```bash
-git add README.md src/metadata.json src/po/POTFILES.in src/po/Quake-Terminal.pot progress.md
-git commit -m "Document multi-app profile behavior" -m "Align user-facing documentation with the new profile-driven hotkey model.\n\nConstraint: extension name remains Quake Terminal while behavior expands beyond terminals\nRejected: leaving terminal-only README copy | it would misdescribe arbitrary app support\nConfidence: high\nScope-risk: narrow\nDirective: Keep docs describing profiles as the user-facing configuration unit\nTested: npm test; npx eslint .; make compile; make pack; manual GNOME smoke recorded in progress.md\nNot-tested: GNOME Extensions website publication"
+git add README.md src/metadata.json src/po/POTFILES.in src/po/Quake-Apps.pot progress.md
+git commit -m "Document multi-app profile behavior" -m "Align user-facing documentation with the new profile-driven hotkey model.\n\nConstraint: extension name remains Quake Apps while behavior expands beyond terminals\nRejected: leaving terminal-only README copy | it would misdescribe arbitrary app support\nConfidence: high\nScope-risk: narrow\nDirective: Keep docs describing profiles as the user-facing configuration unit\nTested: npm test; npx eslint .; make compile; make pack; manual GNOME smoke recorded in progress.md\nNot-tested: GNOME Extensions website publication"
 ```
 
 If `progress.md` should remain local-only, do not add it; instead include manual smoke output in the final response and commit only project docs/source artifacts.

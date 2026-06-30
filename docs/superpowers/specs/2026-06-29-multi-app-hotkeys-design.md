@@ -5,7 +5,7 @@ Status: Approved design, pending implementation plan
 
 ## Summary
 
-Quake Terminal currently supports one selected terminal application and one global shortcut. The approved redesign changes the extension into a profile-driven Quake-style app launcher: users can configure multiple desktop applications, give each app its own shortcut, and define independent window behavior per app profile.
+Quake Apps currently supports one selected terminal application and one global shortcut. The approved redesign changes the extension into a profile-driven Quake-style app launcher: users can configure multiple desktop applications, give each app its own shortcut, and define independent window behavior per app profile.
 
 The implementation will use one serialized `profiles` settings collection, one runtime keybinding per enabled profile, and one live `QuakeMode` instance per active profile. Version 1 supports arbitrary visible desktop applications, but does not allow multiple profiles for the same application. The data model still uses stable profile IDs so a future version can support multiple profiles for the same app without replacing the storage model.
 
@@ -21,7 +21,7 @@ The implementation will use one serialized `profiles` settings collection, one r
 
 ## Non-goals for Version 1
 
-- No automatic migration from `terminal-id`, `terminal-shortcut`, or old global window settings.
+- No automatic migration from the old single-app settings or old global window settings.
 - No multiple profiles for the same `appId` in the preferences UI.
 - No drag-and-drop profile ordering.
 - No reliable external system-wide shortcut conflict preflight.
@@ -31,10 +31,10 @@ The implementation will use one serialized `profiles` settings collection, one r
 
 Current repository evidence:
 
-- `src/schemas/org.gnome.shell.extensions.quake-terminal.gschema.xml` defines one `terminal-id`, one `terminal-shortcut`, and global window behavior keys.
+- `src/schemas/org.gnome.shell.extensions.quake-apps.gschema.xml` now defines `profiles` plus per-profile shortcut slots; old single-app keys were removed for the new extension identity.
 - `src/extension.js` registers exactly one keybinding and stores one `_quakeMode` instance.
 - `src/prefs.js` exposes a single terminal app selector, a single shortcut editor, global General/Position settings, and a `launch-args-map` keyed by app id.
-- `src/quake-mode.js` expects one app instance, uses a fixed actor name `quake-terminal`, reads global settings, and monkey-patches `Main.wm._shouldAnimateActor` per instance.
+- `src/quake-mode.js` expects one app instance, uses a fixed actor name `quake-apps`, reads global settings, and monkey-patches `Main.wm._shouldAnimateActor` per instance.
 - The existing `launch-args-map` proves the project already accepts GSettings dictionary-style per-app data, but parallel maps are not suitable for the full profile model because profile fields must stay in sync.
 
 GNOME/GJS constraints:
@@ -176,7 +176,7 @@ A safe fallback is to unregister and destroy all profile instances before rebuil
 Required changes:
 
 - Use `profile.id` as the instance identity.
-- Use profile-specific actor names, for example `quake-terminal-${profile.id}`, instead of the fixed `quake-terminal` name.
+- Use profile-specific actor names, for example `quake-apps-${profile.id}`, instead of the fixed `quake-apps` name.
 - Read sizing, monitor, animation, auto-hide, always-on-top, and skip-taskbar from `profile.window`.
 - Read launch args from `profile.launchArgs`.
 - Expose a method such as `updateProfile(profile)` for live window behavior updates.
@@ -332,7 +332,7 @@ Update product copy away from terminal-only wording:
 - Schema summaries/descriptions for new `profiles` key.
 - Translation source strings after UI text changes.
 
-The extension name can remain “Quake Terminal” for now, but user-facing feature descriptions should explain that profiles can target arbitrary desktop apps.
+The extension name can remain “Quake Apps” for now, but user-facing feature descriptions should explain that profiles can target arbitrary desktop apps.
 
 ## Implementation Slices
 

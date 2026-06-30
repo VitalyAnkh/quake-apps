@@ -1,19 +1,19 @@
-# GNOME Shell Extension - Quake Terminal
+# GNOME Shell Extension - Quake Apps
 
 ![License: GPL v3](https://img.shields.io/badge/License-GPL%20v3-blue.svg)
 
 <p align="center">
-  <img src="assets/terminal.png" width="200" alt="A black terminal emulator icon with traditional bash symbol" />
+  <img src="assets/icon.png" width="200" alt="Quake Apps extension icon" />
 </p>
 
-<p align="center"><em>Quake Terminal: Quake-style drop-down windows for GNOME Shell app profiles, inspired by classic Quake games.</em></p>
+<p align="center"><em>Quake Apps: Quake-style drop-down windows for GNOME Shell app profiles, inspired by classic Quake games.</em></p>
 
 ## Demo
 
-https://github.com/diegodario88/quake-terminal/assets/25825145/eb49d9a2-e918-4f22-8ddb-25486c2cd91b
+See `assets/demo.mp4` for the current demo recording.
 
 > [!TIP]
-> The terminal used in this demo is **Alacritty** with window decorations disabled for a seamless look.
+> The demo uses Alacritty with window decorations disabled for a seamless drop-down look, but Quake Apps can target arbitrary desktop applications.
 
 ## Settings
 
@@ -21,7 +21,7 @@ https://github.com/diegodario88/quake-terminal/assets/25825145/eb49d9a2-e918-4f2
 
 ## Overview
 
-The GNOME Shell Extension - Quake Terminal provides Quake-style drop-down windows for desktop applications. Configure one or more app profiles, assign each profile a shortcut, and tune each profile's size, position, launch arguments, and window behavior independently.
+The GNOME Shell Extension - Quake Apps provides Quake-style drop-down windows for desktop applications. Configure one or more app profiles, assign each profile a shortcut, and tune each profile's size, position, launch arguments, and window behavior independently.
 
 Key features include:
 
@@ -30,17 +30,13 @@ Key features include:
 - **Advanced Launch Options:** Append profile-specific command-line arguments when launching an application.
 - **Multi-Display Support:** Choose where each app profile appears on multi-monitor setups.
 
-> **Note:** The extension is still named “Quake Terminal” for continuity, but profiles can target arbitrary desktop applications. It does not provide a terminal emulator; terminal profiles use the terminal application already installed on your system.
-
 ---
 
 ## Installation
 
 ### Via GNOME Extensions Website
 
-You can easily install the extension from the GNOME Extensions website:
-
-[![Get it on GNOME Extensions](assets/get_it_on_gnome_extensions.png)](https://extensions.gnome.org/extension/6307/quake-terminal)
+Quake Apps uses the new extension UUID `quake-apps@vitalyankh.github.io`. Publish it as a separate extension on the GNOME Extensions website instead of upgrading the old extension identity.
 
 ### Manual Installation
 
@@ -49,7 +45,7 @@ If you prefer manual installation, follow these steps:
 1. Clone this repository to your system:
 
 ```bash
-git clone https://github.com/diegodario88/quake-terminal.git
+git clone https://github.com/VitalyAnkh/quake-apps.git
 ```
 
 2. Run the provided installation script:
@@ -62,9 +58,9 @@ make install
 
 ### Setup
 
-1. Fork this repo on Github
+1. Fork this repo on GitHub
 2. Clone your new repo
-3. Browse to the root of the project and run the provided installation script:
+3. Browse to the root of the project and install dependencies:
 
 ```bash
 npm install
@@ -87,7 +83,7 @@ This project uses [semantic-release](https://semantic-release.gitbook.io/) for a
 
 #### Commit Message Format
 
-Use [conventional commits](https://www.conventionalcommits.org/) format for your commit messages:
+Use [conventional commits](https://www.conventionalcommits.org/) format for release-driving commits:
 
 - `feat:` - A new feature (triggers a minor release)
 - `fix:` - A bug fix (triggers a patch release)
@@ -99,9 +95,9 @@ Use [conventional commits](https://www.conventionalcommits.org/) format for your
 
 Example:
 
-```
-feat: add support for custom terminal arguments
-fix: resolve animation timing issue
+```text
+feat: add profile import support
+fix: keep shortcut slots clear after failed registration
 docs: update installation instructions
 ```
 
@@ -119,7 +115,7 @@ Both `package.json` version and `metadata.json` `version-name` will be updated t
 
 ### Debugging
 
-- Watch extensions logs
+- Watch extension logs
 
 ```bash
 journalctl -f -o cat /usr/bin/gnome-shell
@@ -134,19 +130,13 @@ journalctl -f -o cat /usr/bin/gjs
 - Watch GSettings updates:
 
 ```bash
-dconf watch /org/gnome/shell/extensions/quake-terminal/
+dconf watch /org/gnome/shell/extensions/quake-apps/
 ```
 
 ## GJS docs
 
 GNOME Shell Extensions documentation and tutorial: https://gjs.guide/extensions/
 
-## Like this Extension?
-
-If you want to help me with this, consider buying me a coffee. :)
-
-[![ko-fi](https://ko-fi.com/img/githubbutton_sm.svg)](https://ko-fi.com/Y8Y8Q12UV)
-
 ---
 
-Made with ❤️ by [Diego Dario](https://github.com/diegodario88)
+Maintained as Quake Apps by [VitalyAnkh](https://github.com/VitalyAnkh).
