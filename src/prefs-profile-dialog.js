@@ -25,7 +25,11 @@ import Gio from 'gi://Gio';
 import Gtk from 'gi://Gtk';
 import { gettext as _ } from 'resource:///org/gnome/Shell/Extensions/js/extensions/prefs.js';
 import { createDefaultProfile, MONITOR_MODES } from './profile-store.js';
-import { validateProfiles } from './profile-validation.js';
+import {
+    formatProfileValidationErrors,
+    normalizeProfileForPreferencesEdit,
+    validateProfilePreferences,
+} from './prefs-profile-validation.js';
 
 const GioUnix = await import('gi://GioUnix')
     .then(module => module.default)
@@ -129,6 +133,78 @@ export function isValidAccel(mask, keyval) {
     return (
         Gtk.accelerator_valid(keyval, mask) ||
         (keyval === Gdk.KEY_Tab && mask !== 0)
+    );
+}
+
+
+/**
+ * Checks whether a stored shortcut string is a valid GTK accelerator.
+ *
+ * @param {string} shortcut - Stored shortcut accelerator string.
+ * @returns {boolean} Whether GTK can parse and accept the accelerator.
+ */
+export function isShortcutAcceleratorStringValid(shortcut) {
+    try {
+        const [parsed, keyval, modifiers] = Gtk.accelerator_parse(shortcut);
+
+        return parsed && isValidAccel(modifiers ?? 0, keyval);
+    } catch (error) {
+        console.warn(`Invalid Quake Terminal shortcut accelerator: ${error}`);
+        return false;
+    }
+}
+
+/**
+ * Creates static, translated validation messages for profile diagnostics.
+ *
+ * @returns {Map<string, string>} Messages by stable validation code.
+ */
+export function createProfileValidationMessageMap() {
+    return new Map([
+        ['duplicate-app', _('Each profile must use a different application.')],
+        ['duplicate-shortcut', _('Each profile must use a different shortcut.')],
+        ['missing-app', _('Choose an application for every profile.')],
+        ['missing-shortcut', _('Choose a shortcut for every profile.')],
+        [
+            'missing-id',
+            _('Profile data is missing an internal identifier.'),
+        ],
+        [
+            'duplicate-id',
+            _('Profile data contains duplicate internal identifiers.'),
+        ],
+        [
+            'invalid-enabled',
+            _('Profile enabled state is invalid; edit the profile before toggling it.'),
+        ],
+        [
+            'invalid-field-type',
+            _('Profile data contains an invalid field value.'),
+        ],
+        ['too-many-profiles', _('Too many profiles are configured.')],
+        [
+            'invalid-profile',
+            _('Profile data contains an invalid profile entry.'),
+        ],
+        ['invalid-profiles', _('Profile data must be a list.')],
+        [
+            'invalid-shortcut-accelerator',
+            _('Choose a valid keyboard shortcut.'),
+        ],
+    ]);
+}
+
+/**
+ * Formats validation diagnostics with static translated messages.
+ *
+ * @param {object[]} errors - Validation diagnostics.
+ * @returns {string} Message dialog body.
+ */
+export function getProfileValidationErrorBody(errors) {
+    return formatProfileValidationErrors(
+        errors,
+        createProfileValidationMessageMap(),
+        _('Profile validation failed')
     );
 }
 
@@ -313,7 +389,9 @@ export const ProfileEditorDialog = GObject.registerClass(
             );
 
             this._existingProfiles = cloneProfiles(existingProfiles);
-            this._profile = profile ? cloneProfile(profile) : createDefaultProfile();
+            this._profile = profile
+                ? normalizeProfileForPreferencesEdit(profile)
+                : createDefaultProfile();
             this._profile.window = { ...this._profile.window };
             this._launchArgsRow = null;
             this._shortcutLabel = null;
@@ -710,7 +788,9 @@ export const ProfileEditorDialog = GObject.registerClass(
             this._profile.launchArgs = this._launchArgsRow.text;
 
             const nextProfiles = this._buildNextProfiles(this._profile);
-            const validation = validateProfiles(nextProfiles);
+            const validation = validateProfilePreferences(nextProfiles, {
+                isShortcutAcceleratorValid: isShortcutAcceleratorStringValid,
+            });
 
             if (!validation.valid) {
                 this._showValidationError(validation.errors);
@@ -752,11 +832,10 @@ export const ProfileEditorDialog = GObject.registerClass(
          * @returns {void}
          */
         _showValidationError(errors) {
-            const body = errors.map(error => _(error.code)).join('\n');
             const dialog = Adw.MessageDialog.new(
                 this,
                 _('Invalid Profile'),
-                body || _('Profile validation failed')
+                getProfileValidationErrorBody(errors)
             );
 
             dialog.add_response('close', _('Close'));

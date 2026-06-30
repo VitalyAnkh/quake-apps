@@ -27,8 +27,14 @@ import {
 } from 'resource:///org/gnome/Shell/Extensions/js/extensions/prefs.js';
 import { loadProfiles, serializeProfiles } from './profile-store.js';
 import {
+    buildProfileEnableToggleCandidate,
+    isProfileEnabledActive,
+} from './prefs-profile-validation.js';
+import {
     ProfileEditorDialog,
     getAppIconImage,
+    getProfileValidationErrorBody,
+    isShortcutAcceleratorStringValid,
 } from './prefs-profile-dialog.js';
 
 /** Preferences entrypoint for the Quake Terminal extension. */
@@ -108,7 +114,7 @@ export default class QuakeTerminalPreferences extends ExtensionPreferences {
             activatable: true,
         });
         const enableSwitch = new Gtk.Switch({
-            active: profile.enabled,
+            active: isProfileEnabledActive(profile),
             valign: Gtk.Align.CENTER,
         });
         const deleteButton = Gtk.Button.new_from_icon_name('user-trash-symbolic');
@@ -121,19 +127,31 @@ export default class QuakeTerminalPreferences extends ExtensionPreferences {
         row.add_suffix(enableSwitch);
         row.add_suffix(deleteButton);
 
+        let resettingEnableSwitch = false;
+
         enableSwitch.connect('notify::active', () => {
-            const nextProfiles = profiles.map(currentProfile => {
-                if (currentProfile.id !== profile.id) {
-                    return currentProfile;
+            if (resettingEnableSwitch) {
+                return;
+            }
+
+            const toggleResult = buildProfileEnableToggleCandidate(
+                profiles,
+                profile.id,
+                enableSwitch.active,
+                {
+                    isShortcutAcceleratorValid: isShortcutAcceleratorStringValid,
                 }
+            );
 
-                return {
-                    ...currentProfile,
-                    enabled: enableSwitch.active,
-                };
-            });
+            if (!toggleResult.valid) {
+                this._showValidationError(window, toggleResult.errors);
+                resettingEnableSwitch = true;
+                enableSwitch.active = isProfileEnabledActive(profile);
+                resettingEnableSwitch = false;
+                return;
+            }
 
-            this._saveProfiles(settings, nextProfiles);
+            this._saveProfiles(settings, toggleResult.profiles);
         });
 
         deleteButton.connect('clicked', () => {
@@ -185,6 +203,27 @@ export default class QuakeTerminalPreferences extends ExtensionPreferences {
             this._saveProfiles(settings, nextProfiles);
         });
 
+        dialog.present();
+    }
+
+    /**
+     * Shows a validation error dialog.
+     *
+     * @param {Adw.PreferencesWindow} window - Parent preferences window.
+     * @param {object[]} errors - Validation diagnostics.
+     * @returns {void}
+     */
+    _showValidationError(window, errors) {
+        const dialog = Adw.MessageDialog.new(
+            window,
+            _('Invalid Profile'),
+            getProfileValidationErrorBody(errors)
+        );
+
+        dialog.add_response('close', _('Close'));
+        dialog.set_default_response('close');
+        dialog.set_close_response('close');
+        dialog.connect('response', () => dialog.destroy());
         dialog.present();
     }
 
