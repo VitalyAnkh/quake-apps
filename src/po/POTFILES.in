@@ -1,4 +1,5 @@
 src/extension.js
 src/prefs.js
+src/prefs-profile-dialog.js
 src/quake-mode.js
 src/schemas/org.gnome.shell.extensions.quake-terminal.gschema.xml

@@ -21,6 +21,7 @@ pack: compile
 		--extra-source='profile-store.js' \
 		--extra-source='profile-binding-controller.js' \
 		--extra-source='profile-validation.js' \
+		--extra-source='prefs-profile-dialog.js' \
 		--extra-source='profile-diff.js' \
 		--extra-source='launch-command.js' \
 		--extra-source='window-state-restorer.js' \
