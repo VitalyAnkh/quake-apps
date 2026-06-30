@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-06-30 12:41+0800\n"
+"POT-Creation-Date: 2026-06-30 13:57+0800\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -17,44 +17,48 @@ msgstr ""
 "Content-Type: text/plain; charset=CHARSET\n"
 "Content-Transfer-Encoding: 8bit\n"
 
-#: src/prefs.js:53
+#: src/prefs.js:55
 msgid "Quake Profiles"
 msgstr ""
 
-#: src/prefs.js:57
+#: src/prefs.js:59
 msgid "Profiles"
 msgstr ""
 
-#: src/prefs.js:112
+#: src/prefs.js:135
 msgid "Application not found"
 msgstr ""
 
-#: src/prefs.js:115
+#: src/prefs.js:138
 msgid "No shortcut"
 msgstr ""
 
-#: src/prefs.js:227 src/prefs-profile-dialog.js:825
+#: src/prefs.js:279 src/prefs-profile-dialog.js:837
 msgid "Invalid Profile"
 msgstr ""
 
-#: src/prefs.js:231 src/prefs-profile-dialog.js:829
+#: src/prefs.js:283 src/prefs-profile-dialog.js:841
 msgid "Close"
 msgstr ""
 
-#: src/prefs.js:267
+#: src/prefs.js:331
 msgid "No profiles configured"
 msgstr ""
 
-#: src/prefs.js:268
+#: src/prefs.js:332
 msgid "Add a profile to bind an application and shortcut."
 msgstr ""
 
-#: src/prefs.js:283 src/prefs-profile-dialog.js:372
-#: src/prefs-profile-dialog.js:390
+#: src/prefs.js:345
+msgid "Profiles data could not be loaded"
+msgstr ""
+
+#: src/prefs.js:361 src/prefs-profile-dialog.js:380
+#: src/prefs-profile-dialog.js:402
 msgid "Add Profile"
 msgstr ""
 
-#: src/prefs.js:284
+#: src/prefs.js:362
 msgid "Create a new application shortcut profile"
 msgstr ""
 
@@ -139,146 +143,156 @@ msgid "Profile data must be a list."
 msgstr ""
 
 #: src/prefs-profile-dialog.js:182
+msgid "Profile data is not valid JSON."
+msgstr ""
+
+#: src/prefs-profile-dialog.js:183
 msgid "Choose a valid keyboard shortcut."
 msgstr ""
 
-#: src/prefs-profile-dialog.js:196
+#: src/prefs-profile-dialog.js:187
+msgid ""
+"Profiles changed while this editor was open. Reopen the profile and try "
+"again."
+msgstr ""
+
+#: src/prefs-profile-dialog.js:203
 msgid "Profile validation failed"
 msgstr ""
 
-#: src/prefs-profile-dialog.js:238
+#: src/prefs-profile-dialog.js:245
 msgid "Enter new shortcut for this profile"
 msgstr ""
 
-#: src/prefs-profile-dialog.js:246
+#: src/prefs-profile-dialog.js:253
 msgid "Set Shortcut"
 msgstr ""
 
-#: src/prefs-profile-dialog.js:303 src/prefs-profile-dialog.js:313
-#: src/prefs-profile-dialog.js:413
+#: src/prefs-profile-dialog.js:310 src/prefs-profile-dialog.js:320
+#: src/prefs-profile-dialog.js:425
 msgid "Select Application"
 msgstr ""
 
-#: src/prefs-profile-dialog.js:372 src/prefs-profile-dialog.js:390
+#: src/prefs-profile-dialog.js:380 src/prefs-profile-dialog.js:402
 msgid "Edit Profile"
 msgstr ""
 
-#: src/prefs-profile-dialog.js:408 src/prefs-profile-dialog.js:412
+#: src/prefs-profile-dialog.js:420 src/prefs-profile-dialog.js:424
 msgid "Application"
 msgstr ""
 
-#: src/prefs-profile-dialog.js:422
+#: src/prefs-profile-dialog.js:434
 msgid "Shortcut"
 msgstr ""
 
-#: src/prefs-profile-dialog.js:423
+#: src/prefs-profile-dialog.js:435
 msgid "Shortcut to activate this profile"
 msgstr ""
 
-#: src/prefs-profile-dialog.js:428
+#: src/prefs-profile-dialog.js:440
 msgid "Select a shortcut"
 msgstr ""
 
-#: src/prefs-profile-dialog.js:454
+#: src/prefs-profile-dialog.js:466
 msgid "Window"
 msgstr ""
 
-#: src/prefs-profile-dialog.js:459
+#: src/prefs-profile-dialog.js:471
 msgid "Vertical Size"
 msgstr ""
 
-#: src/prefs-profile-dialog.js:460
+#: src/prefs-profile-dialog.js:472
 msgid "Window height as a percentage of the display"
 msgstr ""
 
-#: src/prefs-profile-dialog.js:469
+#: src/prefs-profile-dialog.js:481
 msgid "Horizontal Size"
 msgstr ""
 
-#: src/prefs-profile-dialog.js:470
+#: src/prefs-profile-dialog.js:482
 msgid "Window width as a percentage of the display"
 msgstr ""
 
-#: src/prefs-profile-dialog.js:482
+#: src/prefs-profile-dialog.js:494
 msgid "Animation Time"
 msgstr ""
 
-#: src/prefs-profile-dialog.js:483
+#: src/prefs-profile-dialog.js:495
 #: src/schemas/org.gnome.shell.extensions.quake-terminal.gschema.xml:73
 msgid "Duration of the dropdown animation in milliseconds"
 msgstr ""
 
-#: src/prefs-profile-dialog.js:492
+#: src/prefs-profile-dialog.js:504
 msgid "Auto Hide"
 msgstr ""
 
-#: src/prefs-profile-dialog.js:493
+#: src/prefs-profile-dialog.js:505
 msgid "Hide the window when it loses focus"
 msgstr ""
 
-#: src/prefs-profile-dialog.js:499
+#: src/prefs-profile-dialog.js:511
 #: src/schemas/org.gnome.shell.extensions.quake-terminal.gschema.xml:67
 msgid "Always On Top"
 msgstr ""
 
-#: src/prefs-profile-dialog.js:500
+#: src/prefs-profile-dialog.js:512
 msgid "Show above other non-topmost windows"
 msgstr ""
 
-#: src/prefs-profile-dialog.js:506
+#: src/prefs-profile-dialog.js:518
 msgid "Hide In Overview and Alt-Tab"
 msgstr ""
 
-#: src/prefs-profile-dialog.js:507
+#: src/prefs-profile-dialog.js:519
 msgid "Do not show this window in overview mode or Alt+Tab"
 msgstr ""
 
-#: src/prefs-profile-dialog.js:523
+#: src/prefs-profile-dialog.js:535
 msgid "Advanced"
 msgstr ""
 
-#: src/prefs-profile-dialog.js:527
+#: src/prefs-profile-dialog.js:539
 msgid "Launch Options"
 msgstr ""
 
-#: src/prefs-profile-dialog.js:543 src/prefs-profile-dialog.js:547
+#: src/prefs-profile-dialog.js:555 src/prefs-profile-dialog.js:559
 msgid "Save Profile"
 msgstr ""
 
-#: src/prefs-profile-dialog.js:548
+#: src/prefs-profile-dialog.js:560
 msgid "Validate and store this profile"
 msgstr ""
 
-#: src/prefs-profile-dialog.js:642
+#: src/prefs-profile-dialog.js:654
 msgid "Horizontal Alignment"
 msgstr ""
 
-#: src/prefs-profile-dialog.js:643
+#: src/prefs-profile-dialog.js:655
 msgid "Control the horizontal window position"
 msgstr ""
 
-#: src/prefs-profile-dialog.js:673
+#: src/prefs-profile-dialog.js:685
 msgid "Monitor Mode"
 msgstr ""
 
-#: src/prefs-profile-dialog.js:674
+#: src/prefs-profile-dialog.js:686
 msgid "Choose how this profile selects a display"
 msgstr ""
 
-#: src/prefs-profile-dialog.js:706
+#: src/prefs-profile-dialog.js:718
 msgid "Display 1"
 msgstr ""
 
-#: src/prefs-profile-dialog.js:724 src/prefs-profile-dialog.js:905
+#: src/prefs-profile-dialog.js:736 src/prefs-profile-dialog.js:917
 #: src/schemas/org.gnome.shell.extensions.quake-terminal.gschema.xml:57
 msgid "Display"
 msgstr ""
 
-#: src/prefs-profile-dialog.js:725
+#: src/prefs-profile-dialog.js:737
 msgid "Display used when monitor mode is Selected Display"
 msgstr ""
 
-#: src/prefs-profile-dialog.js:919
+#: src/prefs-profile-dialog.js:931
 msgid "Unknown Application"
 msgstr ""
 

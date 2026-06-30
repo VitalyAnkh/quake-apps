@@ -248,6 +248,7 @@ export default class QuakeTerminalPreferences extends ExtensionPreferences {
           isNew: profile === null,
           originalIndex: profileIndex,
           originalId: profile?.id ?? null,
+          originalProfile: profile,
           validationOptions: {
             isShortcutAcceleratorValid: isShortcutAcceleratorStringValid,
           },

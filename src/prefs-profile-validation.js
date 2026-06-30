@@ -238,9 +238,9 @@ export function buildProfileEnableToggleCandidate(
 /**
  * Builds and validates the profile list that would be saved from the editor.
  *
- * Existing edits prefer the original row index because damaged source rows may
- * not have a usable id. If the row index is no longer available, valid ids are
- * used as a fallback merge key. New profiles append to the latest list.
+ * Existing edits prefer the stable original id. Damaged source rows without a
+ * usable id may be repaired by index only when the latest row still matches the
+ * original profile snapshot. New profiles append to the latest list.
  *
  * @param {object[]} profiles - Latest profiles.
  * @param {object} savedProfile - Profile emitted by the editor.
@@ -248,6 +248,7 @@ export function buildProfileEnableToggleCandidate(
  * @param {boolean} params.isNew - Whether the editor is adding a new profile.
  * @param {number | null} [params.originalIndex] - Original row index for edits.
  * @param {string | null} [params.originalId] - Original profile id for fallback merge.
+ * @param {object | null} [params.originalProfile] - Original profile snapshot for id-less repair.
  * @param {ProfilePreferencesValidationOptions} [params.validationOptions] - Validation hooks.
  * @returns {{ valid: boolean, shouldWrite: boolean, profiles: object[], errors: ProfileValidationError[] }} Candidate result.
  */
@@ -258,14 +259,34 @@ export function buildProfileSaveCandidate(
     isNew,
     originalIndex = null,
     originalId = null,
+    originalProfile = null,
     validationOptions = {},
   } = {}
 ) {
-  const nextProfiles = buildMergedProfileList(profiles, savedProfile, {
+  const mergeResult = buildMergedProfileList(profiles, savedProfile, {
     isNew,
     originalIndex,
     originalId,
+    originalProfile,
   });
+
+  if (!mergeResult.valid) {
+    return {
+      valid: false,
+      shouldWrite: false,
+      profiles,
+      errors: [
+        createValidationError({
+          code: "profile-changed",
+          scope: "profile",
+          profileIndex: originalIndex,
+          profileId: getValidMergeId(originalId),
+        }),
+      ],
+    };
+  }
+
+  const nextProfiles = mergeResult.profiles;
   const validation = validateProfilePreferences(
     nextProfiles,
     validationOptions
@@ -437,37 +458,44 @@ function createProfilePreferencesLoadFailure(error) {
  * @param {boolean} params.isNew - Whether this is a new profile.
  * @param {number | null} params.originalIndex - Original row index.
  * @param {string | null} params.originalId - Original profile id.
- * @returns {object[]} Merged profile list.
+ * @param {object | null} params.originalProfile - Original profile snapshot.
+ * @returns {{ valid: boolean, profiles: object[] }} Merged profile list result.
  */
 function buildMergedProfileList(
   profiles,
   savedProfile,
-  { isNew, originalIndex, originalId }
+  { isNew, originalIndex, originalId, originalProfile }
 ) {
   if (isNew) {
-    return [...profiles, savedProfile];
+    return createProfileMergeResult([...profiles, savedProfile]);
   }
 
-  if (isProfileIndexInRange(profiles, originalIndex)) {
-    return profiles.map((profile, currentIndex) =>
-      currentIndex === originalIndex ? savedProfile : profile
+  const mergeId = getValidMergeId(originalId);
+
+  if (mergeId !== null) {
+    const idMatchIndex = profiles.findIndex(
+      (profile) => profile.id === mergeId
+    );
+
+    if (idMatchIndex === -1) {
+      return createProfileMergeConflict(profiles);
+    }
+
+    return createProfileMergeResult(
+      replaceProfileAtIndex(profiles, idMatchIndex, savedProfile)
     );
   }
 
-  const mergeId =
-    getValidMergeId(originalId) ?? getValidMergeId(savedProfile.id);
-  const idMatchIndex =
-    mergeId === null
-      ? -1
-      : profiles.findIndex((profile) => profile.id === mergeId);
-
-  if (idMatchIndex === -1) {
-    return [...profiles, savedProfile];
+  if (
+    isProfileIndexInRange(profiles, originalIndex) &&
+    profilesMatchOriginal(profiles[originalIndex], originalProfile)
+  ) {
+    return createProfileMergeResult(
+      replaceProfileAtIndex(profiles, originalIndex, savedProfile)
+    );
   }
 
-  return profiles.map((profile, currentIndex) =>
-    currentIndex === idMatchIndex ? savedProfile : profile
-  );
+  return createProfileMergeConflict(profiles);
 }
 
 /**
@@ -483,6 +511,61 @@ function isProfileIndexInRange(profiles, profileIndex) {
     profileIndex >= 0 &&
     profileIndex < profiles.length
   );
+}
+
+/**
+ * Creates a successful profile merge result.
+ *
+ * @param {object[]} profiles - Merged profiles.
+ * @returns {{ valid: boolean, profiles: object[] }} Merge result.
+ */
+function createProfileMergeResult(profiles) {
+  return {
+    valid: true,
+    profiles,
+  };
+}
+
+/**
+ * Creates a failed profile merge result without changing the latest profile list.
+ *
+ * @param {object[]} profiles - Latest profiles.
+ * @returns {{ valid: boolean, profiles: object[] }} Merge result.
+ */
+function createProfileMergeConflict(profiles) {
+  return {
+    valid: false,
+    profiles,
+  };
+}
+
+/**
+ * Replaces exactly one profile row.
+ *
+ * @param {object[]} profiles - Source profiles.
+ * @param {number} profileIndex - Row to replace.
+ * @param {object} savedProfile - Replacement profile.
+ * @returns {object[]} Profiles with the replacement row.
+ */
+function replaceProfileAtIndex(profiles, profileIndex, savedProfile) {
+  return profiles.map((profile, currentIndex) =>
+    currentIndex === profileIndex ? savedProfile : profile
+  );
+}
+
+/**
+ * Checks that an id-less profile row still matches the row opened by the editor.
+ *
+ * @param {object} profile - Latest row at the original index.
+ * @param {object | null} originalProfile - Profile snapshot captured when editing started.
+ * @returns {boolean} Whether the row is still the same damaged profile.
+ */
+function profilesMatchOriginal(profile, originalProfile) {
+  if (!isProfileRecord(originalProfile)) {
+    return false;
+  }
+
+  return JSON.stringify(profile) === JSON.stringify(originalProfile);
 }
 
 /**

@@ -181,6 +181,12 @@ export function createProfileValidationMessageMap() {
     ["invalid-profiles", _("Profile data must be a list.")],
     ["invalid-profiles-json", _("Profile data is not valid JSON.")],
     ["invalid-shortcut-accelerator", _("Choose a valid keyboard shortcut.")],
+    [
+      "profile-changed",
+      _(
+        "Profiles changed while this editor was open. Reopen the profile and try again."
+      ),
+    ],
   ]);
 }
 
@@ -383,6 +389,7 @@ export const ProfileEditorDialog = GObject.registerClass(
       this._isNewProfile = profile === null;
       this._originalIndex = originalIndex;
       this._originalId = profile?.id ?? null;
+      this._originalProfile = profile ? cloneProfiles([profile])[0] : null;
       this._profile = profile
         ? normalizeProfileForPreferencesEdit(profile)
         : createDefaultProfile();
@@ -787,6 +794,7 @@ export const ProfileEditorDialog = GObject.registerClass(
           isNew: this._isNewProfile,
           originalIndex: this._originalIndex,
           originalId: this._originalId,
+          originalProfile: this._originalProfile,
           validationOptions: {
             isShortcutAcceleratorValid: isShortcutAcceleratorStringValid,
           },
@@ -813,6 +821,7 @@ export const ProfileEditorDialog = GObject.registerClass(
         isNew: this._isNewProfile,
         originalIndex: this._originalIndex,
         originalId: this._originalId,
+        originalProfile: this._originalProfile,
       }).profiles;
     }
 
