@@ -2,15 +2,8 @@
   "uuid": "quake-terminal@diegodario88.github.io",
   "version": 39,
   "name": "Quake Terminal",
-  "description": "Quickly launch a terminal in Quake mode using a keyboard shortcut",
-  "shell-version": [
-    "45",
-    "46",
-    "47",
-    "48",
-    "49",
-    "50"
-  ],
+  "description": "Assign Quake-style hotkeys and window behavior to desktop app profiles",
+  "shell-version": ["45", "46", "47", "48", "49", "50"],
   "settings-schema": "org.gnome.shell.extensions.quake-terminal",
   "url": "https://github.com/diegodario88/quake-terminal",
   "version-name": "1.2.3",

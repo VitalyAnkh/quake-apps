@@ -6,7 +6,7 @@
   <img src="assets/terminal.png" width="200" alt="A black terminal emulator icon with traditional bash symbol" />
 </p>
 
-<p align="center"><em>Quake Terminal: A drop-down interface for GNOME Shell that launches your preferred terminal emulator in Quake mode, inspired by classic Quake games.</em></p>
+<p align="center"><em>Quake Terminal: Quake-style drop-down windows for GNOME Shell app profiles, inspired by classic Quake games.</em></p>
 
 ## Demo
 
@@ -21,17 +21,16 @@ https://github.com/diegodario88/quake-terminal/assets/25825145/eb49d9a2-e918-4f2
 
 ## Overview
 
-The GNOME Shell Extension - Quake Terminal enhances your desktop by providing a drop-down interface, inspired by classic Quake games, that can instantly launch your preferred terminal emulator over any workspace.
+The GNOME Shell Extension - Quake Terminal provides Quake-style drop-down windows for desktop applications. Configure one or more app profiles, assign each profile a shortcut, and tune each profile's size, position, launch arguments, and window behavior independently.
 
 Key features include:
 
-- **Quick Activation:** Instantly summon your preferred terminal emulator in Quake mode using a single keyboard shortcut or a customizable key combination for fast, efficient access.
-- **Workspace Integration:** The terminal remains hidden in overview mode and during Alt+Tab switching, ensuring it never obstructs your workflow when not in use.
-- **Multi-Display Support:** Choose which display the Quake Terminal appears on, offering flexibility for multi-monitor setups.
-- **Custom Arguments:** Launch your terminal emulator with custom arguments when opened by Quake Terminal, allowing tailored configurations.
-- **Aesthetic Animations:** Smooth sizing and animation timing for a polished user experience.
+- **Profile Hotkeys:** Assign different shortcuts to different desktop applications.
+- **Per-App Window Behavior:** Configure size, monitor placement, animation timing, auto-hide, always-on-top, and taskbar visibility per profile.
+- **Advanced Launch Options:** Append profile-specific command-line arguments when launching an application.
+- **Multi-Display Support:** Choose where each app profile appears on multi-monitor setups.
 
-> **Note:** This extension does not provide a terminal emulator. It works with the terminal application already installed on your system.
+> **Note:** The extension is still named “Quake Terminal” for continuity, but profiles can target arbitrary desktop applications. It does not provide a terminal emulator; terminal profiles use the terminal application already installed on your system.
 
 ---
 
