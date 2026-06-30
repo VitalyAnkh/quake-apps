@@ -43,7 +43,11 @@ describe("prefs-profile-validation", () => {
       profile({ id: "p_damaged", enabled: "yes" }),
       profile({ id: "p_other", appId: "other.desktop", shortcut: "<Super>o" }),
     ];
-    const result = buildProfileEnableToggleCandidate(profiles, "p_damaged", true);
+    const result = buildProfileEnableToggleCandidate(
+      profiles,
+      "p_damaged",
+      true
+    );
 
     assert.equal(result.valid, false);
     assert.equal(result.profiles, profiles);

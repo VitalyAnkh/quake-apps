@@ -18,7 +18,7 @@
  * If this extension breaks your desktop you get to keep all of the pieces...
  */
 
-import { validateProfiles } from './profile-validation.js';
+import { validateProfiles } from "./profile-validation.js";
 
 /**
  * @typedef {import('./profile-validation.js').ProfileValidationError} ProfileValidationError
@@ -84,7 +84,7 @@ export function buildProfileEnableToggleCandidate(
     };
   }
 
-  const nextProfiles = profiles.map(profile => {
+  const nextProfiles = profiles.map((profile) => {
     if (profile.id !== profileId) {
       return profile;
     }
@@ -148,8 +148,8 @@ export function formatProfileValidationErrors(
   fallbackMessage
 ) {
   const body = errors
-    .map(error => messages.get(error.code) ?? fallbackMessage)
-    .join('\n');
+    .map((error) => messages.get(error.code) ?? fallbackMessage)
+    .join("\n");
 
   return body || fallbackMessage;
 }
@@ -169,7 +169,7 @@ function appendShortcutAcceleratorErrors(
 ) {
   if (
     !Array.isArray(profiles) ||
-    typeof isShortcutAcceleratorValid !== 'function'
+    typeof isShortcutAcceleratorValid !== "function"
   ) {
     return;
   }
@@ -185,9 +185,9 @@ function appendShortcutAcceleratorErrors(
 
     errors.push(
       createValidationError({
-        code: 'invalid-shortcut-accelerator',
-        scope: 'profile',
-        field: 'shortcut',
+        code: "invalid-shortcut-accelerator",
+        scope: "profile",
+        field: "shortcut",
         profileIndex,
         profileId: getProfileDiagnosticId(profile),
         value: profile.shortcut,
@@ -219,7 +219,7 @@ function isShortcutValid(shortcut, isShortcutAcceleratorValid) {
  */
 function isProfileRecord(profile) {
   return (
-    typeof profile === 'object' && profile !== null && !Array.isArray(profile)
+    typeof profile === "object" && profile !== null && !Array.isArray(profile)
   );
 }
 
@@ -230,7 +230,7 @@ function isProfileRecord(profile) {
  * @returns {value is string} Whether value is a non-empty string.
  */
 function isNonEmptyString(value) {
-  return typeof value === 'string' && value.length > 0;
+  return typeof value === "string" && value.length > 0;
 }
 
 /**
@@ -240,7 +240,7 @@ function isNonEmptyString(value) {
  * @returns {string | null} Diagnostic profile id.
  */
 function getProfileDiagnosticId(profile) {
-  if (typeof profile.id === 'string') {
+  if (typeof profile.id === "string") {
     return profile.id;
   }
 
