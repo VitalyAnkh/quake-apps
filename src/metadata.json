@@ -1,6 +1,6 @@
 {
   "uuid": "quake-apps@vitalyankh.github.io",
-  "version": 1,
+  "version": 2,
   "name": "Quake Apps",
   "description": "Assign Quake-style hotkeys and window behavior to desktop app profiles",
   "shell-version": [
