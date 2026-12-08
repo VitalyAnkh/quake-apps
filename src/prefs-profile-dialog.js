@@ -35,26 +35,38 @@ const GioUnix = await import("gi://GioUnix")
   .then((module) => module.default)
   .catch(() => Gio);
 
-const HORIZONTAL_ALIGNMENT_OPTIONS = Object.freeze([
-  Object.freeze({ label: _("Left"), value: 0 }),
-  Object.freeze({ label: _("Right"), value: 1 }),
-  Object.freeze({ label: _("Center"), value: 2 }),
-]);
+/**
+ * Creates translated horizontal alignment options when preferences are active.
+ *
+ * @returns {{ label: string, value: number }[]} Alignment options.
+ */
+function createHorizontalAlignmentOptions() {
+  return [
+    Object.freeze({ label: _("Left"), value: 0 }),
+    Object.freeze({ label: _("Right"), value: 1 }),
+    Object.freeze({ label: _("Center"), value: 2 }),
+  ];
+}
 
-const MONITOR_MODE_LABELS = Object.freeze({
-  selected: _("Selected Display"),
-  current: _("Current Display"),
-  primary: _("Primary Display"),
-  leftmost: _("Leftmost Display"),
-  center: _("Center Display"),
-  rightmost: _("Rightmost Display"),
-});
+/**
+ * Creates translated monitor mode options when preferences are active.
+ *
+ * @returns {{ label: string, value: string }[]} Monitor mode options.
+ */
+function createMonitorModeOptions() {
+  const monitorModeLabels = {
+    selected: _("Selected Display"),
+    current: _("Current Display"),
+    primary: _("Primary Display"),
+    leftmost: _("Leftmost Display"),
+    center: _("Center Display"),
+    rightmost: _("Rightmost Display"),
+  };
 
-const MONITOR_MODE_OPTIONS = Object.freeze(
-  MONITOR_MODES.map((mode) =>
-    Object.freeze({ label: MONITOR_MODE_LABELS[mode], value: mode })
-  )
-);
+  return MONITOR_MODES.map((mode) =>
+    Object.freeze({ label: monitorModeLabels[mode], value: mode })
+  );
+}
 
 const GenericObjectModel = GObject.registerClass(
   {
@@ -77,7 +89,7 @@ const GenericObjectModel = GObject.registerClass(
       ),
     },
   },
-  class GenericObjectModel extends GObject.Object {
+  class QuakeAppsObjectModel extends GObject.Object {
     /**
      * Initializes a combo-box model item.
      *
@@ -109,7 +121,7 @@ const GenericStringObjectModel = GObject.registerClass(
       ),
     },
   },
-  class GenericStringObjectModel extends GObject.Object {
+  class QuakeAppsStringObjectModel extends GObject.Object {
     /**
      * Initializes a combo-box model item.
      *
@@ -294,7 +306,7 @@ export const AppChooserDialog = GObject.registerClass(
   {
     Signals: { "app-selected": { param_types: [GObject.TYPE_STRING] } },
   },
-  class AppChooserDialog extends Adw.PreferencesWindow {
+  class QuakeAppsAppChooserDialog extends Adw.PreferencesWindow {
     /**
      * Initializes the application chooser.
      *
@@ -361,7 +373,7 @@ export const ProfileEditorDialog = GObject.registerClass(
   {
     Signals: { "profile-saved": { param_types: [GObject.TYPE_STRING] } },
   },
-  class ProfileEditorDialog extends Adw.PreferencesWindow {
+  class QuakeAppsProfileEditorDialog extends Adw.PreferencesWindow {
     /**
      * Initializes the profile editor.
      *
@@ -646,8 +658,9 @@ export const ProfileEditorDialog = GObject.registerClass(
      * @returns {Adw.ComboRow} Configured combo row.
      */
     _createHorizontalAlignmentRow() {
-      const model = createNumericChoiceModel(HORIZONTAL_ALIGNMENT_OPTIONS);
-      const selected = HORIZONTAL_ALIGNMENT_OPTIONS.findIndex(
+      const horizontalAlignmentOptions = createHorizontalAlignmentOptions();
+      const model = createNumericChoiceModel(horizontalAlignmentOptions);
+      const selected = horizontalAlignmentOptions.findIndex(
         (option) => option.value === this._profile.window.horizontalAlignment
       );
       const row = new Adw.ComboRow({
@@ -664,7 +677,7 @@ export const ProfileEditorDialog = GObject.registerClass(
 
       row.connect("notify::selected", () => {
         this._updateWindow({
-          horizontalAlignment: HORIZONTAL_ALIGNMENT_OPTIONS[row.selected].value,
+          horizontalAlignment: horizontalAlignmentOptions[row.selected].value,
         });
       });
 
@@ -677,8 +690,9 @@ export const ProfileEditorDialog = GObject.registerClass(
      * @returns {Adw.ComboRow} Configured combo row.
      */
     _createMonitorModeRow() {
-      const model = createStringChoiceModel(MONITOR_MODE_OPTIONS);
-      const selected = MONITOR_MODE_OPTIONS.findIndex(
+      const monitorModeOptions = createMonitorModeOptions();
+      const model = createStringChoiceModel(monitorModeOptions);
+      const selected = monitorModeOptions.findIndex(
         (option) => option.value === this._profile.window.monitorMode
       );
       const row = new Adw.ComboRow({
@@ -694,7 +708,7 @@ export const ProfileEditorDialog = GObject.registerClass(
       });
 
       row.connect("notify::selected", () => {
-        const selectedMode = MONITOR_MODE_OPTIONS[row.selected].value;
+        const selectedMode = monitorModeOptions[row.selected].value;
 
         this._updateWindow({ monitorMode: selectedMode });
         this._syncMonitorScreenSensitivity();
