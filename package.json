@@ -1,7 +1,7 @@
 {
   "name": "quake-apps",
   "description": "Assign Quake-style hotkeys and window behavior to desktop app profiles",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "private": true,
   "repository": {
     "type": "git",

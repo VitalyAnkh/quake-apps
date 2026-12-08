@@ -1,3 +1,10 @@
+## [1.0.1](https://github.com/VitalyAnkh/quake-apps/compare/v1.0.0...v1.0.1) (2026-12-08)
+
+### Bug Fixes
+
+* **launch:** show cold-started windows on the first shortcut press ([0497662](https://github.com/VitalyAnkh/quake-apps/commit/0497662a68269b0cd672f3724f40f735f486f50c))
+* **prefs:** translate profile options when the editor opens ([1cad47e](https://github.com/VitalyAnkh/quake-apps/commit/1cad47e8bc1d7964d6b5f4c3ea8e56400d07eda1))
+
 # 1.0.0 (2026-06-30)
 
 
