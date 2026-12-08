@@ -21,6 +21,7 @@ const legacyUuid = `${legacySlug}@${legacyDomain}`;
 const legacySchemaId = `org.gnome.shell.extensions.${legacySlug}`;
 const legacySchemaPath = `/org/gnome/shell/extensions/${legacySlug}/`;
 const legacyRepo = `${legacyOwner}/${legacySlug}`;
+const historicalLegacyReferenceFiles = new Set(["CHANGELOG.md"]);
 
 function readJson(path) {
   return JSON.parse(readFileSync(path, "utf8"));
@@ -53,17 +54,20 @@ describe("extension identity", () => {
     assert.equal(metadata.name, "Quake Apps");
     assert.equal(metadata["settings-schema"], schemaId);
     assert.equal(metadata.url, `https://github.com/${repo}`);
-    assert.equal(metadata.version, 1);
-    assert.equal(metadata["version-name"], "1.0.0");
+    assert.equal(Number.isInteger(metadata.version), true);
+    assert.equal(metadata.version > 0, true);
+    assert.equal(metadata["version-name"], packageJson.version);
 
     assert.equal(packageJson.name, extensionSlug);
-    assert.equal(packageJson.version, "1.0.0");
+    assert.match(packageJson.version, /^\d+\.\d+\.\d+$/);
     assert.equal(packageJson.repository.url, `git+https://github.com/${repo}`);
     assert.equal(packageJson.bugs.url, `https://github.com/${repo}/issues`);
     assert.equal(packageJson.homepage, `https://github.com/${repo}#readme`);
 
     assert.equal(packageLock.name, extensionSlug);
+    assert.equal(packageLock.version, packageJson.version);
     assert.equal(packageLock.packages[""].name, extensionSlug);
+    assert.equal(packageLock.packages[""].version, packageJson.version);
     assert.match(makefile, new RegExp(`^NAME=${extensionSlug}$`, "m"));
     assert.match(makefile, new RegExp(`^DOMAIN=${extensionDomain}$`, "m"));
     assert.match(
@@ -72,7 +76,7 @@ describe("extension identity", () => {
     );
   });
 
-  it("does not keep tracked references to the old extension identity", () => {
+  it("does not keep active tracked references to the old extension identity", () => {
     const legacyTokens = [
       legacySlug,
       legacyTitle,
@@ -85,6 +89,7 @@ describe("extension identity", () => {
     const offenders = [];
 
     for (const path of trackedFiles()) {
+      if (historicalLegacyReferenceFiles.has(path)) continue;
       if (!isTextFile(path)) continue;
 
       const haystack = `${path}\n${readFileSync(path, "utf8")}`;
