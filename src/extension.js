@@ -450,10 +450,6 @@ export default class QuakeAppsExtension extends Extension {
    * @returns {boolean} Whether the quake mode is busy.
    */
   _isQuakeModeBusy(quakeMode) {
-    return (
-      !!quakeMode &&
-      (quakeMode._internalState === QuakeMode.LIFECYCLE.STARTING ||
-        quakeMode._internalState === QuakeMode.LIFECYCLE.CREATED_ACTOR)
-    );
+    return quakeMode?._internalState === QuakeMode.LIFECYCLE.STARTING;
   }
 }

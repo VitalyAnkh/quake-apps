@@ -21,6 +21,12 @@ See `assets/demo.mp4` for the current demo recording.
 
 ## Overview
 
+Supports GNOME Shell 45 through 51. The first shortcut press opens a new window
+for the profile and shows it; later presses toggle that window. Leave launch
+arguments empty to use the application's desktop launcher. Applications that
+reuse an existing window must support opening a separate window to be used
+alongside an ordinary window of the same app.
+
 The GNOME Shell Extension - Quake Apps provides Quake-style drop-down windows for desktop applications. Configure one or more app profiles, assign each profile a shortcut, and tune each profile's size, position, launch arguments, and window behavior independently.
 
 Key features include:
