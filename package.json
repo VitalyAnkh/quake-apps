@@ -14,7 +14,7 @@
     "url": "https://github.com/VitalyAnkh/quake-apps/issues"
   },
   "engines": {
-    "node": ">=22"
+    "node": ">=26.13.0"
   },
   "homepage": "https://github.com/VitalyAnkh/quake-apps#readme",
   "sideEffects": false,
@@ -23,14 +23,17 @@
     "check": "npm test && npx eslint . && make compile"
   },
   "devDependencies": {
-    "@girs/gnome-shell": "^48.0.2",
-    "@semantic-release/changelog": "^6.0.3",
-    "@semantic-release/exec": "^6.0.3",
-    "@semantic-release/git": "^10.0.1",
-    "eslint": "^9.27.0",
-    "eslint-config-prettier": "^10.1.5",
-    "eslint-plugin-jsdoc": "^50.6.17",
-    "prettier": "^3.5.3",
-    "semantic-release": "^24.2.0"
+    "@eslint/js": "^10.0.1",
+    "@girs/gjs": "^5.6.0",
+    "@girs/gnome-shell": "^51.0.1",
+    "@semantic-release/changelog": "^7.0.0",
+    "@semantic-release/exec": "^7.1.0",
+    "@semantic-release/git": "^11.0.1",
+    "acorn": "^8.19.0",
+    "eslint": "^10.16.0",
+    "eslint-config-prettier": "^10.2.0",
+    "eslint-plugin-jsdoc": "^65.7.5",
+    "prettier": "^3.10.2",
+    "semantic-release": "^26.0.2"
   }
 }

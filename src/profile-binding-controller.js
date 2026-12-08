@@ -172,7 +172,7 @@ export class ProfileBindingController {
       token: Symbol(`quake-apps-binding:${profile.id}:${bindingName}`),
     };
     const handler = this._createActivationHandler(handlerOrFactory, activation);
-    let bindingAction = this._failureAction;
+    let bindingAction;
 
     try {
       bindingAction = this._windowManager.addKeybinding(

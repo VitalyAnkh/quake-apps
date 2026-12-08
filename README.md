@@ -66,10 +66,10 @@ make install
 
 1. Fork this repo on GitHub
 2. Clone your new repo
-3. Browse to the root of the project and install dependencies:
+3. From the project root, install the development dependencies using Node.js 26.13 or newer:
 
 ```bash
-npm install
+npm ci
 ```
 
 ```bash
