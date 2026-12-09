@@ -118,6 +118,7 @@ export const QuakeMode = class {
     this._cancelLaunch = null;
     this._appWindowUnmanagedId = null;
     this._appWindowFocusId = null;
+    this._slide = null;
 
     /**
      *@type {Meta.Window}
@@ -205,38 +206,7 @@ export const QuakeMode = class {
   }
 
   get actor() {
-    if (!this.appWindow) {
-      _log(`*** QuakeApps@actor - There's no appWindow ***`);
-      return null;
-    }
-
-    /**
-     * The window actor for this app window.
-     *
-     * @type {Meta.WindowActor & { ease: Function }}
-     */
-    const actor = this.appWindow.get_compositor_private();
-
-    if (!actor) {
-      _log(`*** QuakeApps@actor - There's no actor ***`);
-      return null;
-    }
-
-    if ("clip_y" in actor) {
-      return actor;
-    }
-
-    Object.defineProperty(actor, "clip_y", {
-      get() {
-        return this.clip_rect.origin.y;
-      },
-      set(y) {
-        const rect = this.clip_rect;
-        this.set_clip(rect.origin.x, y, rect.size.width, rect.size.height);
-      },
-    });
-
-    return actor;
+    return this.appWindow?.get_compositor_private() ?? null;
   }
 
   get monitorDisplayScreenIndex() {
@@ -372,6 +342,11 @@ export const QuakeMode = class {
     _log(`*** QuakeApps@destroy - Starting destroy action ***`);
     const actor = this._getActorForCleanup();
 
+    if (this._appWindowFocusId) {
+      Shell.Global.get().display.disconnect(this._appWindowFocusId);
+      this._appWindowFocusId = null;
+    }
+    this._cancelSlide();
     this._clearControlledActorName(actor);
     this._windowStateRestorer.restore(this._appWindow);
 
@@ -380,11 +355,6 @@ export const QuakeMode = class {
     if (this._appWindowUnmanagedId && this.appWindow) {
       this.appWindow.disconnect(this._appWindowUnmanagedId);
       this._appWindowUnmanagedId = null;
-    }
-
-    if (this._appWindowFocusId) {
-      Shell.Global.get().display.disconnect(this._appWindowFocusId);
-      this._appWindowFocusId = null;
     }
 
     this._unregisterRegisteredActor();
@@ -531,56 +501,64 @@ export const QuakeMode = class {
     );
   }
 
-  _shouldAvoidAnimation() {
-    if (!this.actor) {
-      return true;
-    }
+  /** Cancels only the translation transition started by this instance. */
+  _cancelSlide() {
+    const slide = this._slide;
+    if (!slide) return;
+    this._slide = null; // Removing a transition may call onStopped synchronously.
 
-    return false;
+    const current = slide.actor.get_transition("translation-y");
+    if (current && current !== slide.transition) return;
+    if (current) slide.actor.remove_transition("translation-y");
+    slide.actor.translation_y = slide.restY;
   }
 
-  _showAppWithAnimationTopDown() {
-    if (this._shouldAvoidAnimation()) {
-      return;
-    }
-
-    const parent = this.actor.get_parent();
-
-    if (!parent) {
-      return;
-    }
-
-    parent.set_child_above_sibling(this.actor, null);
-    this.actor.translation_y = this.actor.height * -1;
-
-    Main.wm.skipNextEffect(this.actor);
-    Main.activateWindow(this.actor.meta_window);
-
-    this.actor.ease({
-      mode: Clutter.AnimationMode.EASE_IN_QUAD,
-      translation_y: 0,
-      opacity: 255,
+  /**
+   * Runs one slide and restores the original offset on completion or cancellation.
+   *
+   * @param {Meta.WindowActor} actor - Actor owned by the profile.
+   * @param {string} kind - Show or hide request.
+   * @param {Function} [onComplete] - Action for a successfully completed slide.
+   */
+  _startSlide(actor, kind, onComplete) {
+    this._cancelSlide();
+    const slide = { actor, kind, restY: actor.translation_y, transition: null };
+    this._slide = slide;
+    const showing = kind === "show";
+    if (showing) actor.translation_y = slide.restY - actor.height;
+    actor.ease({
+      mode: showing ? Clutter.AnimationMode.EASE_IN_QUAD : Clutter.AnimationMode.EASE_OUT_QUAD,
+      translation_y: showing ? slide.restY : slide.restY - actor.height,
       duration: this.windowConfig.animationTime,
-      onComplete: () => {
-        this._isTransitioning = false;
+      onStopped: (finished) => {
+        if (this._slide !== slide) return;
+        this._slide = null;
+        actor.translation_y = slide.restY;
+        if (finished) onComplete?.();
       },
     });
+    // No transition is created for zero duration or when animations are disabled.
+    if (this._slide === slide) slide.transition = actor.get_transition("translation-y");
   }
 
-  _hideAppWithAnimationBottomUp() {
-    if (this._shouldAvoidAnimation()) {
-      return;
-    }
+  /** Activates the window and slides it into view. */
+  _showAppWithAnimationTopDown() {
+    const actor = this.actor;
+    const parent = actor?.get_parent();
+    if (!parent) return;
+    parent.set_child_above_sibling(actor, null);
+    Main.wm.skipNextEffect(actor);
+    Main.activateWindow(actor.meta_window);
+    this._startSlide(actor, "show");
+  }
 
-    this.actor.ease({
-      mode: Clutter.AnimationMode.EASE_OUT_QUAD,
-      translation_y: this.actor.height * -1,
-      duration: this.windowConfig.animationTime,
-      onComplete: () => {
-        Main.wm.skipNextEffect(this.actor);
-        this.actor.meta_window.minimize();
-        this.actor.translation_y = 0;
-      },
+  /** Minimizes the window only if its slide completes while still owned. */
+  _hideAppWithAnimationBottomUp() {
+    const actor = this.actor;
+    if (!actor) return;
+    this._startSlide(actor, "hide", () => {
+      Main.wm.skipNextEffect(actor);
+      actor.meta_window.minimize();
     });
   }
 
