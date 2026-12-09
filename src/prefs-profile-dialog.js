@@ -26,7 +26,6 @@ import Gtk from "gi://Gtk";
 import { gettext as _ } from "resource:///org/gnome/Shell/Extensions/js/extensions/prefs.js";
 import { createDefaultProfile, MONITOR_MODES } from "./profile-store.js";
 import {
-  buildProfileSaveCandidate,
   formatProfileValidationErrors,
   normalizeProfileForPreferencesEdit,
 } from "./prefs-profile-validation.js";
@@ -371,7 +370,7 @@ export const AppChooserDialog = GObject.registerClass(
 /** Dialog window used for creating and editing profile records. */
 export const ProfileEditorDialog = GObject.registerClass(
   {
-    Signals: { "profile-saved": { param_types: [GObject.TYPE_STRING] } },
+    Signals: { "save-requested": { param_types: [GObject.TYPE_STRING] } },
   },
   class QuakeAppsProfileEditorDialog extends Adw.PreferencesWindow {
     /**
@@ -379,11 +378,9 @@ export const ProfileEditorDialog = GObject.registerClass(
      *
      * @param {object} params - Dialog parameters.
      * @param {Adw.PreferencesWindow | Gtk.Window} params.parent - Parent window.
-     * @param {object[]} params.existingProfiles - Existing profile list.
      * @param {object | null} [params.profile] - Profile to edit, or null to add.
-     * @param {number | null} [params.originalIndex] - Original profile row index.
      */
-    _init({ parent, existingProfiles, profile = null, originalIndex = null }) {
+    _init({ parent, profile = null }) {
       super._init({
         modal: true,
         transient_for: parent,
@@ -397,11 +394,6 @@ export const ProfileEditorDialog = GObject.registerClass(
         0.85 * parent.defaultHeight
       );
 
-      this._existingProfiles = cloneProfiles(existingProfiles);
-      this._isNewProfile = profile === null;
-      this._originalIndex = originalIndex;
-      this._originalId = profile?.id ?? null;
-      this._originalProfile = profile ? cloneProfiles([profile])[0] : null;
       this._profile = profile
         ? normalizeProfileForPreferencesEdit(profile)
         : createDefaultProfile();
@@ -792,7 +784,7 @@ export const ProfileEditorDialog = GObject.registerClass(
     }
 
     /**
-     * Validates and emits the edited profile.
+     * Submits the current draft. The parent closes the editor after persistence.
      *
      * @returns {void}
      */
@@ -804,62 +796,7 @@ export const ProfileEditorDialog = GObject.registerClass(
       }
       this._profile.launchArgs = this._launchArgsRow.text;
 
-      const saveResult = buildProfileSaveCandidate(
-        this._existingProfiles,
-        this._profile,
-        {
-          isNew: this._isNewProfile,
-          originalIndex: this._originalIndex,
-          originalId: this._originalId,
-          originalProfile: this._originalProfile,
-          validationOptions: {
-            isShortcutAcceleratorValid: isShortcutAcceleratorStringValid,
-          },
-        }
-      );
-
-      if (!saveResult.valid) {
-        this._showValidationError(saveResult.errors);
-        return;
-      }
-
-      this.emit("profile-saved", JSON.stringify(this._profile));
-      this.close();
-    }
-
-    /**
-     * Builds the next full profile list with the edited profile merged in.
-     *
-     * @param {object} savedProfile - Edited profile.
-     * @returns {object[]} Full profile list candidate.
-     */
-    _buildNextProfiles(savedProfile) {
-      return buildProfileSaveCandidate(this._existingProfiles, savedProfile, {
-        isNew: this._isNewProfile,
-        originalIndex: this._originalIndex,
-        originalId: this._originalId,
-        originalProfile: this._originalProfile,
-      }).profiles;
-    }
-
-    /**
-     * Shows a validation error dialog.
-     *
-     * @param {object[]} errors - Validation diagnostics.
-     * @returns {void}
-     */
-    _showValidationError(errors) {
-      const dialog = Adw.MessageDialog.new(
-        this,
-        _("Invalid Profile"),
-        getProfileValidationErrorBody(errors)
-      );
-
-      dialog.add_response("close", _("Close"));
-      dialog.set_default_response("close");
-      dialog.set_close_response("close");
-      dialog.connect("response", () => dialog.destroy());
-      dialog.present();
+      this.emit("save-requested", JSON.stringify(this._profile));
     }
   }
 );
@@ -975,26 +912,6 @@ function setAppIconImage(image, app) {
 
   image.clear();
   image.set_from_gicon(Gio.icon_new_for_string(appIconString));
-}
-
-/**
- * Deep clones a profile list for isolated editing.
- *
- * @param {object[]} profiles - Profiles to clone.
- * @returns {object[]} Cloned profile list.
- */
-function cloneProfiles(profiles) {
-  return profiles.map((profile) => cloneProfile(profile));
-}
-
-/**
- * Deep clones one profile for isolated editing.
- *
- * @param {object} profile - Profile to clone.
- * @returns {object} Cloned profile.
- */
-function cloneProfile(profile) {
-  return JSON.parse(JSON.stringify(profile));
 }
 
 /**

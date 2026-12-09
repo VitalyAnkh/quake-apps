@@ -391,4 +391,33 @@ describe("prefs-profile-validation", () => {
       ["p_other"]
     );
   });
+
+  it("merges independent edits to the same profile, retaining new fields and zero values", () => {
+    const original = profile();
+    const latest = { ...original, enabled: false, future: { color: "cyan" },
+      window: { ...original.window, horizontalSize: 72, futureSetting: true } };
+    const draft = { ...original, window: { ...original.window, animationTime: 0 } };
+    const result = preferencesValidation.buildProfileSaveCandidate([latest], draft, {
+      isNew: false, originalId: original.id, originalProfile: original,
+    });
+    assert.equal(result.valid, true);
+    assert.deepEqual(result.profiles[0], {
+      ...latest, window: { ...latest.window, animationTime: 0 },
+    });
+    assert.equal(latest.window.animationTime, 250);
+  });
+
+  it("rejects divergent field edits but accepts editors converging on the same value", () => {
+    const original = profile();
+    const latest = [{ ...original, shortcut: "F9" }];
+    const save = shortcut => preferencesValidation.buildProfileSaveCandidate(
+      latest, { ...original, shortcut },
+      { isNew: false, originalId: original.id, originalProfile: original }
+    );
+    const conflict = save("F10");
+    assert.equal(conflict.shouldWrite, false);
+    assert.equal(conflict.profiles, latest);
+    assert.equal(conflict.errors[0].code, "profile-changed");
+    assert.equal(save("F9").valid, true);
+  });
 });

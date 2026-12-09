@@ -32,7 +32,7 @@ function* widgets(widget) {
 
 for (const ms of [0, 137, 0]) {
     const profiles = loadProfiles(settings.get_string("profiles"));
-    prefs._openProfileEditor(parent, settings, profiles, profiles[0], 0);
+    prefs._openProfileEditor(parent, settings, profiles[0], 0);
     const dialog = Gtk.Window.list_toplevels().find(win => win.transient_for === parent);
     const children = [...widgets(dialog)];
     const row = children.find(w => w instanceof Adw.SpinRow && w.title === "Animation Time");
@@ -41,8 +41,15 @@ for (const ms of [0, 137, 0]) {
         throw new Error("Reopened row did not reflect the saved value");
     row.grab_focus();
     row.set_text(String(ms));
+    // Simulate a second writer modifying a different window field mid-edit.
+    const width = profiles[0].window.horizontalSize === 72 ? 84 : 72;
+    const latest = loadProfiles(settings.get_string("profiles"));
+    latest[0].window.horizontalSize = width;
+    settings.set_string("profiles", serializeProfiles(latest));
     save.emit("clicked");
-    const actual = loadProfiles(settings.get_string("profiles"))[0].window.animationTime;
+    const saved = loadProfiles(settings.get_string("profiles"))[0].window;
+    if (saved.horizontalSize !== width) throw new Error("Concurrent width edit was lost");
+    const actual = saved.animationTime;
     if (actual !== ms) throw new Error(`Typed ${ms}, saved ${actual}`);
     print(`Saved and reloaded ${actual} ms`);
 }

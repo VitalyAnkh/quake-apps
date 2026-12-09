@@ -109,7 +109,7 @@ export default class QuakeAppsPreferences extends ExtensionPreferences {
       this._addProfileGroupRow(
         profilesGroup,
         profileRows,
-        this._createAddProfileRow(window, settings, profiles)
+        this._createAddProfileRow(window, settings)
       );
     };
 
@@ -197,13 +197,7 @@ export default class QuakeAppsPreferences extends ExtensionPreferences {
     });
 
     row.connect("activated", () => {
-      this._openProfileEditor(
-        window,
-        settings,
-        profiles,
-        profile,
-        profileIndex
-      );
+      this._openProfileEditor(window, settings, profile, profileIndex);
     });
 
     return row;
@@ -214,20 +208,17 @@ export default class QuakeAppsPreferences extends ExtensionPreferences {
    *
    * @param {Adw.PreferencesWindow} window - Parent preferences window.
    * @param {Gio.Settings} settings - Extension settings.
-   * @param {object[]} profiles - Current profile list.
    * @param {object | null} profile - Existing profile or null for a new one.
    * @param {number | null} [profileIndex] - Original profile row index.
    * @returns {void}
    */
-  _openProfileEditor(window, settings, profiles, profile, profileIndex = null) {
+  _openProfileEditor(window, settings, profile, profileIndex = null) {
     const dialog = new ProfileEditorDialog({
       parent: window,
-      existingProfiles: profiles,
       profile,
-      originalIndex: profileIndex,
     });
 
-    dialog.connect("profile-saved", (_source, savedProfileJson) => {
+    dialog.connect("save-requested", (_source, savedProfileJson) => {
       const savedProfile = JSON.parse(savedProfileJson);
       const loadResult = loadProfilesForPreferences(
         settings.get_string("profiles"),
@@ -237,7 +228,7 @@ export default class QuakeAppsPreferences extends ExtensionPreferences {
       );
 
       if (!loadResult.validRaw) {
-        this._showValidationError(window, loadResult.loadErrors);
+        this._showValidationError(dialog, loadResult.loadErrors);
         return;
       }
 
@@ -256,11 +247,11 @@ export default class QuakeAppsPreferences extends ExtensionPreferences {
       );
 
       if (!saveResult.valid) {
-        this._showValidationError(window, saveResult.errors);
+        this._showValidationError(dialog, saveResult.errors);
         return;
       }
 
-      this._saveProfiles(window, settings, saveResult.profiles);
+      if (this._writeProfiles(dialog, settings, saveResult.profiles)) dialog.close();
     });
 
     dialog.present();
@@ -317,8 +308,21 @@ export default class QuakeAppsPreferences extends ExtensionPreferences {
       return false;
     }
 
-    settings.set_string("profiles", serializeProfiles(saveResult.profiles));
-    return true;
+    return this._writeProfiles(window, settings, saveResult.profiles);
+  }
+
+  /**
+   * Writes an already validated list, leaving the draft open on write failure.
+   *
+   * @param {Adw.PreferencesWindow} window - Parent for error messages.
+   * @param {Gio.Settings} settings - Extension settings.
+   * @param {object[]} profiles - Validated list.
+   * @returns {boolean} Whether GSettings accepted the write.
+   */
+  _writeProfiles(window, settings, profiles) {
+    if (settings.set_string("profiles", serializeProfiles(profiles))) return true;
+    window.add_toast(new Adw.Toast({ title: _("Could not write profile settings.") }));
+    return false;
   }
 
   /**
@@ -353,10 +357,9 @@ export default class QuakeAppsPreferences extends ExtensionPreferences {
    *
    * @param {Adw.PreferencesWindow} window - Parent preferences window.
    * @param {Gio.Settings} settings - Extension settings.
-   * @param {object[]} profiles - Current profile list.
    * @returns {Adw.ActionRow} Add-profile row.
    */
-  _createAddProfileRow(window, settings, profiles) {
+  _createAddProfileRow(window, settings) {
     const row = new Adw.ActionRow({
       title: _("Add Profile"),
       subtitle: _("Create a new application shortcut profile"),
@@ -369,7 +372,7 @@ export default class QuakeAppsPreferences extends ExtensionPreferences {
 
     row.add_prefix(addImage);
     row.connect("activated", () => {
-      this._openProfileEditor(window, settings, profiles, null);
+      this._openProfileEditor(window, settings, null);
     });
 
     return row;

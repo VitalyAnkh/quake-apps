@@ -18,7 +18,7 @@
  * If this extension breaks your desktop you get to keep all of the pieces...
  */
 
-import { createProfileId, normalizeProfile } from "./profile-store.js";
+import { createProfileId, DEFAULT_PROFILE_WINDOW, normalizeProfile } from "./profile-store.js";
 import { validateProfiles } from "./profile-validation.js";
 
 /**
@@ -248,7 +248,7 @@ export function buildProfileEnableToggleCandidate(
  * @param {boolean} params.isNew - Whether the editor is adding a new profile.
  * @param {number | null} [params.originalIndex] - Original row index for edits.
  * @param {string | null} [params.originalId] - Original profile id for fallback merge.
- * @param {object | null} [params.originalProfile] - Original profile snapshot for id-less repair.
+ * @param {object | null} [params.originalProfile] - Snapshot taken when opening the editor.
  * @param {ProfilePreferencesValidationOptions} [params.validationOptions] - Validation hooks.
  * @returns {{ valid: boolean, shouldWrite: boolean, profiles: object[], errors: ProfileValidationError[] }} Candidate result.
  */
@@ -481,9 +481,12 @@ function buildMergedProfileList(
       return createProfileMergeConflict(profiles);
     }
 
-    return createProfileMergeResult(
-      replaceProfileAtIndex(profiles, idMatchIndex, savedProfile)
-    );
+    const merged = originalProfile
+      ? mergeEditedProfile(originalProfile, savedProfile, profiles[idMatchIndex])
+      : savedProfile;
+    return merged
+      ? createProfileMergeResult(replaceProfileAtIndex(profiles, idMatchIndex, merged))
+      : createProfileMergeConflict(profiles);
   }
 
   if (
@@ -496,6 +499,30 @@ function buildMergedProfileList(
   }
 
   return createProfileMergeConflict(profiles);
+}
+
+/**
+ * Applies the editor's scalar changes to the latest record, including window
+ * fields individually. Unknown fields are not editor-owned and pass through.
+ *
+ * @param {object} original - Normalized record when opened.
+ * @param {object} draft - Values submitted by the editor.
+ * @param {object} latest - Latest normalized record from storage.
+ * @returns {object | null} Merged record, or null for a divergent edit to the same field.
+ */
+function mergeEditedProfile(original, draft, latest) {
+  const merged = { ...latest, window: { ...latest.window } };
+  for (const [keys, before, edited, current, target] of [
+    [["appId", "shortcut", "launchArgs", "enabled"], original, draft, latest, merged],
+    [Object.keys(DEFAULT_PROFILE_WINDOW), original.window, draft.window, latest.window, merged.window],
+  ]) {
+    for (const key of keys) {
+      if (edited[key] === before[key]) continue;
+      if (current[key] !== before[key] && current[key] !== edited[key]) return null;
+      target[key] = edited[key];
+    }
+  }
+  return merged;
 }
 
 /**
