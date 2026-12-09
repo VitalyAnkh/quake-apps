@@ -76,7 +76,7 @@ describe("extension runtime guards", () => {
     const token = Symbol("binding");
     const bindingIdentity = {
       profileId: "p_active",
-      bindingName: "profile-shortcut-0",
+      bindingName: "quake-apps-profile-shortcut-0",
       token,
     };
     const ready = readyRuntime({
@@ -84,7 +84,7 @@ describe("extension runtime guards", () => {
         isBindingActive(profileId, bindingName, bindingToken) {
           return (
             profileId === "p_active" &&
-            bindingName === "profile-shortcut-0" &&
+            bindingName === "quake-apps-profile-shortcut-0" &&
             bindingToken === token
           );
         },

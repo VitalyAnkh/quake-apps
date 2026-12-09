@@ -52,6 +52,8 @@ export default class QuakeAppsExtension extends Extension {
     this._quakeModesByProfileId = new Map();
     this._pendingDestroyQuakeModesByProfileId = new Map();
     this._registeredBindingNames = new Map();
+    // Keep failed removals across enable/disable without retaining Shell objects.
+    this._pendingRemovalBindingNames ??= new Set();
     this._profileSlots = new Map();
     this._profilesChangedId = null;
     this._pendingProfileActions = new PendingProfileActions();
@@ -62,6 +64,7 @@ export default class QuakeAppsExtension extends Extension {
       actionModes: PROFILE_ACTION_MODES,
       failureAction: Meta.KeyBindingAction.NONE,
       registeredBindingNames: this._registeredBindingNames,
+      pendingRemovalBindingNames: this._pendingRemovalBindingNames,
       warn: (message) => console.warn(message),
       notify: (message) => Main.notify(_(message)),
     });
@@ -71,7 +74,7 @@ export default class QuakeAppsExtension extends Extension {
     this._profilesChangedId = this._settings.connect("changed::profiles", () =>
       this._reloadProfiles()
     );
-    this._bindingController.resetProfileShortcutBindings();
+    this._bindingController.retryPendingBindingRemovals();
     this._reloadProfiles();
   }
 

@@ -222,7 +222,7 @@ describe("extension pending destroy modes", () => {
       await extension._handleProfileHotkey(
         profileId,
         runtimeGeneration,
-        "profile-shortcut-0",
+        "quake-apps-profile-shortcut-0",
         Symbol("binding")
       );
     });

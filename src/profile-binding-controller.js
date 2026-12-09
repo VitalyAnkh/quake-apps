@@ -302,23 +302,16 @@ export class ProfileBindingController {
   }
 
   /**
-   * Removes and clears every derived profile shortcut binding.
-   *
-   * This is intended for extension enable before the current runtime registers
-   * new bindings, so stale Shell handlers from earlier failed cleanup attempts
-   * do not block fresh registration.
+   * Retries removal of bindings we owned but failed to release on disable.
+   * An empty register is normal at startup; never probe ownership by removal.
    *
    * @returns {void}
    */
-  resetProfileShortcutBindings() {
-    for (const bindingName of this._allProfileShortcutBindingNames()) {
+  retryPendingBindingRemovals() {
+    for (const bindingName of this._pendingRemovalBindingNames) {
       if (this._safeRemoveBinding(bindingName)) {
         this._pendingRemovalBindingNames.delete(bindingName);
-      } else {
-        this._pendingRemovalBindingNames.add(bindingName);
       }
-
-      this._safeClearSlot(bindingName);
     }
   }
 
@@ -329,7 +322,7 @@ export class ProfileBindingController {
    * @returns {string} GSettings keybinding slot name.
    */
   bindingNameForSlot(slot) {
-    return `profile-shortcut-${slot}`;
+    return `quake-apps-profile-shortcut-${slot}`;
   }
 
   /**

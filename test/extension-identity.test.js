@@ -117,7 +117,7 @@ describe("extension identity", () => {
     assert.doesNotMatch(schema, /terminal-id/);
     assert.doesNotMatch(schema, /terminal-shortcut/);
     assert.match(schema, /<key name="profiles" type="s">/);
-    assert.match(schema, /<key name="profile-shortcut-0" type="as">/);
-    assert.match(schema, /<key name="profile-shortcut-19" type="as">/);
+    assert.match(schema, /<key name="quake-apps-profile-shortcut-0" type="as">/);
+    assert.match(schema, /<key name="quake-apps-profile-shortcut-19" type="as">/);
   });
 });

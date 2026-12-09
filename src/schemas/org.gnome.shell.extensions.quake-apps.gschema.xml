@@ -6,102 +6,102 @@
       <summary>App Profiles</summary>
       <description>JSON serialized list of app profiles managed by Quake Apps</description>
     </key>
-    <key name="profile-shortcut-0" type="as">
+    <key name="quake-apps-profile-shortcut-0" type="as">
       <default>[]</default>
       <summary>Profile Shortcut Slot 0</summary>
       <description>Internal keybinding slot 0 used for profile-specific app shortcuts</description>
     </key>
-    <key name="profile-shortcut-1" type="as">
+    <key name="quake-apps-profile-shortcut-1" type="as">
       <default>[]</default>
       <summary>Profile Shortcut Slot 1</summary>
       <description>Internal keybinding slot 1 used for profile-specific app shortcuts</description>
     </key>
-    <key name="profile-shortcut-2" type="as">
+    <key name="quake-apps-profile-shortcut-2" type="as">
       <default>[]</default>
       <summary>Profile Shortcut Slot 2</summary>
       <description>Internal keybinding slot 2 used for profile-specific app shortcuts</description>
     </key>
-    <key name="profile-shortcut-3" type="as">
+    <key name="quake-apps-profile-shortcut-3" type="as">
       <default>[]</default>
       <summary>Profile Shortcut Slot 3</summary>
       <description>Internal keybinding slot 3 used for profile-specific app shortcuts</description>
     </key>
-    <key name="profile-shortcut-4" type="as">
+    <key name="quake-apps-profile-shortcut-4" type="as">
       <default>[]</default>
       <summary>Profile Shortcut Slot 4</summary>
       <description>Internal keybinding slot 4 used for profile-specific app shortcuts</description>
     </key>
-    <key name="profile-shortcut-5" type="as">
+    <key name="quake-apps-profile-shortcut-5" type="as">
       <default>[]</default>
       <summary>Profile Shortcut Slot 5</summary>
       <description>Internal keybinding slot 5 used for profile-specific app shortcuts</description>
     </key>
-    <key name="profile-shortcut-6" type="as">
+    <key name="quake-apps-profile-shortcut-6" type="as">
       <default>[]</default>
       <summary>Profile Shortcut Slot 6</summary>
       <description>Internal keybinding slot 6 used for profile-specific app shortcuts</description>
     </key>
-    <key name="profile-shortcut-7" type="as">
+    <key name="quake-apps-profile-shortcut-7" type="as">
       <default>[]</default>
       <summary>Profile Shortcut Slot 7</summary>
       <description>Internal keybinding slot 7 used for profile-specific app shortcuts</description>
     </key>
-    <key name="profile-shortcut-8" type="as">
+    <key name="quake-apps-profile-shortcut-8" type="as">
       <default>[]</default>
       <summary>Profile Shortcut Slot 8</summary>
       <description>Internal keybinding slot 8 used for profile-specific app shortcuts</description>
     </key>
-    <key name="profile-shortcut-9" type="as">
+    <key name="quake-apps-profile-shortcut-9" type="as">
       <default>[]</default>
       <summary>Profile Shortcut Slot 9</summary>
       <description>Internal keybinding slot 9 used for profile-specific app shortcuts</description>
     </key>
-    <key name="profile-shortcut-10" type="as">
+    <key name="quake-apps-profile-shortcut-10" type="as">
       <default>[]</default>
       <summary>Profile Shortcut Slot 10</summary>
       <description>Internal keybinding slot 10 used for profile-specific app shortcuts</description>
     </key>
-    <key name="profile-shortcut-11" type="as">
+    <key name="quake-apps-profile-shortcut-11" type="as">
       <default>[]</default>
       <summary>Profile Shortcut Slot 11</summary>
       <description>Internal keybinding slot 11 used for profile-specific app shortcuts</description>
     </key>
-    <key name="profile-shortcut-12" type="as">
+    <key name="quake-apps-profile-shortcut-12" type="as">
       <default>[]</default>
       <summary>Profile Shortcut Slot 12</summary>
       <description>Internal keybinding slot 12 used for profile-specific app shortcuts</description>
     </key>
-    <key name="profile-shortcut-13" type="as">
+    <key name="quake-apps-profile-shortcut-13" type="as">
       <default>[]</default>
       <summary>Profile Shortcut Slot 13</summary>
       <description>Internal keybinding slot 13 used for profile-specific app shortcuts</description>
     </key>
-    <key name="profile-shortcut-14" type="as">
+    <key name="quake-apps-profile-shortcut-14" type="as">
       <default>[]</default>
       <summary>Profile Shortcut Slot 14</summary>
       <description>Internal keybinding slot 14 used for profile-specific app shortcuts</description>
     </key>
-    <key name="profile-shortcut-15" type="as">
+    <key name="quake-apps-profile-shortcut-15" type="as">
       <default>[]</default>
       <summary>Profile Shortcut Slot 15</summary>
       <description>Internal keybinding slot 15 used for profile-specific app shortcuts</description>
     </key>
-    <key name="profile-shortcut-16" type="as">
+    <key name="quake-apps-profile-shortcut-16" type="as">
       <default>[]</default>
       <summary>Profile Shortcut Slot 16</summary>
       <description>Internal keybinding slot 16 used for profile-specific app shortcuts</description>
     </key>
-    <key name="profile-shortcut-17" type="as">
+    <key name="quake-apps-profile-shortcut-17" type="as">
       <default>[]</default>
       <summary>Profile Shortcut Slot 17</summary>
       <description>Internal keybinding slot 17 used for profile-specific app shortcuts</description>
     </key>
-    <key name="profile-shortcut-18" type="as">
+    <key name="quake-apps-profile-shortcut-18" type="as">
       <default>[]</default>
       <summary>Profile Shortcut Slot 18</summary>
       <description>Internal keybinding slot 18 used for profile-specific app shortcuts</description>
     </key>
-    <key name="profile-shortcut-19" type="as">
+    <key name="quake-apps-profile-shortcut-19" type="as">
       <default>[]</default>
       <summary>Profile Shortcut Slot 19</summary>
       <description>Internal keybinding slot 19 used for profile-specific app shortcuts</description>
