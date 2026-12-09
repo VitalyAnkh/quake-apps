@@ -155,9 +155,8 @@ export class ShellPatchCoordinator {
    * @returns {boolean} Whether to use the custom close animation.
    */
   _shouldUseManagedCloseAnimation(actor) {
-    const stack = new Error().stack || "";
-
-    return stack.includes("_destroyWindow@") && this._managedActors.has(actor);
+    if (!this._managedActors.has(actor)) return false;
+    return new Error().stack?.includes("_destroyWindow@") ?? false;
   }
 
   /**
