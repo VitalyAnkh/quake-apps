@@ -406,6 +406,7 @@ export const ProfileEditorDialog = GObject.registerClass(
         ? normalizeProfileForPreferencesEdit(profile)
         : createDefaultProfile();
       this._profile.window = { ...this._profile.window };
+      this._spinRows = new Map();
       this._launchArgsRow = null;
       this._shortcutLabel = null;
       this._monitorScreenRow = null;
@@ -622,10 +623,7 @@ export const ProfileEditorDialog = GObject.registerClass(
         }),
       });
 
-      row.connect("changed", () => {
-        this._updateWindow({ [field]: Math.round(row.get_value()) });
-      });
-
+      this._spinRows.set(field, row);
       return row;
     }
 
@@ -799,6 +797,11 @@ export const ProfileEditorDialog = GObject.registerClass(
      * @returns {void}
      */
     _saveProfile() {
+      // Typed text may not have reached the adjustment when Save is clicked.
+      for (const [field, row] of this._spinRows) {
+        row.update();
+        this._profile.window[field] = Math.round(row.get_value());
+      }
       this._profile.launchArgs = this._launchArgsRow.text;
 
       const saveResult = buildProfileSaveCandidate(
