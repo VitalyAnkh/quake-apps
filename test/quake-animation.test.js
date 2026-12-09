@@ -38,6 +38,7 @@ function fixture(duration = 500) {
     };
     const win = {
         minimized: false,
+        is_ancestor_of_transient: focused => focused.parent === win,
         minimize() { this.minimized = true; },
         get_compositor_private: () => actor,
     };
@@ -67,4 +68,29 @@ it("shows and minimizes synchronously at zero duration without leaving an offset
     assert.equal(win.minimized, true);
     assert.equal(actor.translation_y, 11);
     assert.equal(mode._slide, null);
+});
+
+for (const duration of [0, 500]) {
+    it(`keeps a focused transient visible and ignores already minimized windows (${duration} ms)`, () => {
+        const { mode, win, starts, display } = fixture(duration);
+        display.focus_window = { parent: win };
+        mode._handleHideOnFocusLoss(display);
+        win.minimized = true;
+        display.focus_window = null;
+        mode._handleHideOnFocusLoss(display);
+        assert.equal(starts.length, 0);
+    });
+}
+
+it("coalesces focus loss and cancels the automatic hide when focus returns", () => {
+    const { mode, win, actor, starts, display } = fixture();
+    display.focus_window = null;
+    mode._handleHideOnFocusLoss(display);
+    mode._handleHideOnFocusLoss(display);
+    assert.equal(starts.length, 1);
+    display.focus_window = win;
+    mode._handleHideOnFocusLoss(display);
+    starts[0].onStopped(true);
+    assert.equal(actor.translation_y, 11);
+    assert.equal(win.minimized, false);
 });

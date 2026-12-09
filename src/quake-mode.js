@@ -136,6 +136,9 @@ export const QuakeMode = class {
    */
   updateProfile(profile) {
     this._profile = profile;
+    if (!profile.window.autoHide && this._slide?.kind === "auto-hide") {
+      this._cancelSlide();
+    }
 
     const appWindow = this.appWindow;
     const actor = appWindow
@@ -390,6 +393,11 @@ export const QuakeMode = class {
       this._configureSkipTaskbarProperty();
     }
 
+    if (this._slide?.kind === "hide" || this._slide?.kind === "auto-hide") {
+      this._cancelSlide();
+      Main.activateWindow(this.appWindow);
+      return;
+    }
     if (this.appWindow.has_focus()) {
       return this._hideAppWithAnimationBottomUp();
     }
@@ -552,11 +560,16 @@ export const QuakeMode = class {
     this._startSlide(actor, "show");
   }
 
-  /** Minimizes the window only if its slide completes while still owned. */
-  _hideAppWithAnimationBottomUp() {
+  /**
+   * Minimizes the window only if the hide request is still current.
+   *
+   * @param {boolean} [automatic] - Whether the request depends on loss of focus.
+   */
+  _hideAppWithAnimationBottomUp(automatic = false) {
     const actor = this.actor;
-    if (!actor) return;
-    this._startSlide(actor, "hide", () => {
+    if (!actor || actor.meta_window.minimized) return;
+    this._startSlide(actor, automatic ? "auto-hide" : "hide", () => {
+      if (automatic && this._ownsFocus(Shell.Global.get().display.focus_window)) return;
       Main.wm.skipNextEffect(actor);
       actor.meta_window.minimize();
     });
@@ -615,30 +628,32 @@ export const QuakeMode = class {
   }
 
   /**
-   * Hides the app when it loses focus.
+   * Checks whether focus belongs to the dropdown or one of its transient dialogs.
+   *
+   * @param {Meta.Window | null} focused - Window with keyboard focus.
+   * @returns {boolean} Whether the dropdown still owns focus.
+   */
+  _ownsFocus(focused) {
+    const win = this._appWindow;
+    return !!(win && focused && (focused === win || win.is_ancestor_of_transient(focused)));
+  }
+
+  /**
+   * Hides the app when focus leaves the window and its dialogs.
    *
    * @param {Meta.Display} source - The display object.
    */
   _handleHideOnFocusLoss(source) {
-    const shouldAutoHide = this.windowConfig.autoHide;
-
-    if (!shouldAutoHide) {
+    if (!this.windowConfig.autoHide || !source || !this._appWindow || this._appWindow.minimized) return;
+    const focused = source.focus_window;
+    if (this._ownsFocus(focused) || is_wlclipboard(focused)) {
+      if (this._slide?.kind === "auto-hide") this._cancelSlide();
       return;
     }
 
-    if (!source) {
-      return;
+    if (this._slide?.kind !== "hide" && this._slide?.kind !== "auto-hide") {
+      this._hideAppWithAnimationBottomUp(true);
     }
-
-    if (is_wlclipboard(source.focus_window)) {
-      return;
-    }
-
-    if (source.focus_window === this.appWindow) {
-      return;
-    }
-
-    this._hideAppWithAnimationBottomUp();
   }
 
   _handleAlwaysOnTop() {
