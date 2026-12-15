@@ -95,6 +95,17 @@ it("shows and minimizes synchronously at zero duration without leaving an offset
     assert.equal(mode._slide, null);
 });
 
+it("shows a just-minimized window even before Mutter updates focus", async () => {
+    const { mode, win } = fixture(0);
+    mode._isTaskbarConfigured = true;
+    mode._fitAppWindowToMainMonitor = () => {};
+    win.minimized = true;
+    win.has_focus = () => true;
+    win.unminimize = () => { win.minimized = false; };
+    await mode.toggle();
+    assert.equal(win.minimized, false);
+});
+
 for (const duration of [0, 500]) {
     it(`keeps a focused transient visible and ignores already minimized windows (${duration} ms)`, () => {
         const { mode, win, starts, display } = fixture(duration);

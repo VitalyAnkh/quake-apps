@@ -345,12 +345,12 @@ export const QuakeMode = class {
       Main.activateWindow(this.appWindow);
       return;
     }
-    if (this.appWindow.has_focus()) {
+    if (!this.appWindow.minimized && this.appWindow.has_focus()) {
       return this._hideAppWithAnimationBottomUp();
     }
 
     this._fitAppWindowToMainMonitor();
-    if (this.appWindow.is_hidden()) {
+    if (this.appWindow.minimized || this.appWindow.is_hidden()) {
       return this._showAppWithAnimationTopDown();
     }
 
@@ -518,6 +518,7 @@ export const QuakeMode = class {
     if (!parent) return;
     parent.set_child_above_sibling(actor, null);
     Main.wm.skipNextEffect(actor);
+    if (actor.meta_window.minimized) actor.meta_window.unminimize();
     Main.activateWindow(actor.meta_window);
     this._startSlide(actor, "show");
   }
