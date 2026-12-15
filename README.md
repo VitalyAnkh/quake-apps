@@ -21,11 +21,20 @@ See `assets/demo.mp4` for the current demo recording.
 
 ## Overview
 
-Supports GNOME Shell 45 through 51. The first shortcut press opens a new window
-for the profile and shows it; later presses toggle that window. Leave launch
-arguments empty to use the application's desktop launcher. Applications that
-reuse an existing window must support opening a separate window to be used
-alongside an ordinary window of the same app.
+Supports GNOME Shell 45 through 51. With empty launch arguments, the shortcut
+shows an existing normal window, including a minimized one. If several are
+available, it uses GNOME's window order (current workspace, visibility, then
+recent use). If the app is stopped, it activates the desktop launcher. Later
+presses toggle just the selected window. For a separate window, configure
+the application's new-window argument; custom launches leave existing
+windows alone.
+
+Assign each global shortcut to only one handler. For Warp, disable its own
+**Global Hotkey > Show/hide all windows** if Quake Apps owns the same key.
+Warp can withdraw its windows from the desktop while keeping the terminal
+sessions alive. If a previously managed client is still running with no
+desktop window, Quake Apps asks you to show its windows instead of starting
+an empty one.
 
 The GNOME Shell Extension - Quake Apps provides Quake-style drop-down windows for desktop applications. Configure one or more app profiles, assign each profile a shortcut, and tune each profile's size, position, launch arguments, and window behavior independently.
 

@@ -23,6 +23,7 @@ import GLib from "gi://GLib";
 import Gio from "gi://Gio";
 import Shell from "gi://Shell";
 import Meta from "gi://Meta";
+import { gettext as _ } from "resource:///org/gnome/shell/extensions/extension.js";
 import { PACKAGE_VERSION } from "resource:///org/gnome/shell/misc/config.js";
 import * as Main from "resource:///org/gnome/shell/ui/main.js";
 import { buildLaunchCommand } from "./launch-command.js";
@@ -34,6 +35,25 @@ const SHELL_VERSION = Number.parseInt(PACKAGE_VERSION.split(".")[0]);
 const STARTUP_TIMER_IN_SECONDS = 30;
 
 const _DEBUG = false;
+
+/**
+ * Identifies a local process across window withdrawals without retaining it.
+ *
+ * @param {number} pid - PID reported by Mutter, or zero if unknown.
+ * @returns {string|null} Linux process start time, or null after exit.
+ */
+function processStartTime(pid) {
+  if (!Number.isSafeInteger(pid) || pid <= 0) return null;
+  try {
+    const [, bytes] = GLib.file_get_contents(`/proc/${pid}/stat`);
+    const stat = new TextDecoder().decode(bytes);
+    // comm can contain spaces and parentheses; starttime is field 22.
+    const fields = stat.slice(stat.lastIndexOf(")") + 2).split(" ");
+    return fields[0] === "Z" ? null : (fields[19] ?? null);
+  } catch {
+    return null;
+  }
+}
 
 /**
  * Helper function for debug logging.
@@ -112,7 +132,7 @@ export const QuakeMode = class {
     this._windowStateRestorer = new WindowStateRestorer({
       warn: (message) => _log(message),
     });
-    this._actorName = `quake-apps-${profile.id}`;
+    this._lastClient = null;
     this._internalState = QuakeMode.LIFECYCLE.READY;
 
     this._cancelLaunch = null;
@@ -141,9 +161,7 @@ export const QuakeMode = class {
     }
 
     const appWindow = this.appWindow;
-    const actor = appWindow
-      ? appWindow.get_compositor_private()
-      : this._registeredActor;
+    const actor = appWindow?.get_compositor_private();
 
     if (actor) {
       this._registerActor(actor);
@@ -163,48 +181,6 @@ export const QuakeMode = class {
   }
 
   get appWindow() {
-    if (!this._app) {
-      _log(`*** QuakeApps@appWindow - There's no application ***`);
-      _log(
-        `*** QuakeApps@appWindow - Current state ${this._internalState}  ***`
-      );
-      return null;
-    }
-
-    if (!this._appWindow) {
-      _log(
-        `*** QuakeApps@appWindow - There's no WindowActor, finding one ... ***`
-      );
-      const ourWindow = this._app.get_windows().find((w) => {
-        /**
-         * The window actor for this app window.
-         *
-         * @type {Meta.WindowActor & { ease: Function }}
-         */
-        const actor = w.get_compositor_private();
-        return actor && actor.get_name() === this._actorName && w.is_alive;
-      });
-
-      if (!ourWindow) {
-        return null;
-      }
-
-      this._appWindow = ourWindow;
-      this._registerActor(this._appWindow.get_compositor_private());
-
-      if (!this._appWindowUnmanagedId) {
-        this._appWindowUnmanagedId = this._appWindow.connect(
-          "unmanaged",
-          () => {
-            _log(
-              `*** QuakeApps@Unmanaged Called unmanaged after suspend or lockscreen ***`
-            );
-            this._onWindowUnmanaged();
-          }
-        );
-      }
-    }
-
     return this._appWindow;
   }
 
@@ -304,26 +280,6 @@ export const QuakeMode = class {
     this._registeredActor = null;
   }
 
-  /**
-   * Clears this profile's actor name without aborting destroy.
-   *
-   * @param {object | null} actor - Actor candidate.
-   * @returns {void}
-   */
-  _clearControlledActorName(actor) {
-    if (!actor) {
-      return;
-    }
-
-    try {
-      if (actor.get_name() === this._actorName) {
-        actor.set_name("");
-      }
-    } catch (error) {
-      _log(`*** QuakeApps@_clearControlledActorName - ${error} ***`);
-    }
-  }
-
   /** Disconnects the display listener and drops bookkeeping for this window. */
   _forgetWindow() {
     if (this._appWindowFocusId) {
@@ -351,9 +307,9 @@ export const QuakeMode = class {
   destroy() {
     this._cancelLaunch?.();
     this._cancelSlide();
-    this._clearControlledActorName(this._appWindow?.get_compositor_private());
     this._windowStateRestorer.restore(this._appWindow);
     this._forgetWindow();
+    this._lastClient = null;
     this._app = null;
     this._internalState = QuakeMode.LIFECYCLE.DEAD;
   }
@@ -364,6 +320,7 @@ export const QuakeMode = class {
    * @returns {Promise<void>} A promise that resolves when the toggle operation is complete.
    */
   async toggle() {
+    if (!this._app || this._internalState === QuakeMode.LIFECYCLE.STARTING) return;
     if (!this.appWindow) {
       try {
         await this._launchAppWindow();
@@ -372,7 +329,8 @@ export const QuakeMode = class {
           console.warn(
             `Quake Apps: could not open ${this._profile.appId}: ${error.message}`
           );
-          this.destroy();
+          if (this._appWindow) this.destroy();
+          else this._internalState = QuakeMode.LIFECYCLE.READY;
         }
       }
       return;
@@ -400,7 +358,7 @@ export const QuakeMode = class {
   }
 
   /**
-   * Launches the app window and sets up event handlers.
+   * Adopts an existing normal window or waits for a cold/custom launch.
    *
    * @returns {Promise<void>} Resolves once the new window is shown.
    */
@@ -409,6 +367,15 @@ export const QuakeMode = class {
     const app = this._app;
     const wm = Shell.Global.get().window_manager;
     const before = app.get_windows();
+    const custom = this._profile.launchArgs.trim();
+    // X11 clients can withdraw every window and appear STOPPED to Shell.
+    const client = this._lastClient;
+    if (!custom && !before.length && client &&
+        processStartTime(client.pid) === client.start) {
+      this._internalState = QuakeMode.LIFECYCLE.READY;
+      Main.notify(app.get_name(), _("Show the application's hidden windows to resume your session."));
+      return;
+    }
     // Shell may associate a window with its application before or after map.
     const mapped = new WeakSet();
     let appId = 0;
@@ -427,15 +394,17 @@ export const QuakeMode = class {
       win = await new Promise((resolve, reject) => {
         const check = () => {
           const candidates = app.get_windows().filter((candidate) => {
+            if (candidate.get_window_type() !== Meta.WindowType.NORMAL ||
+                candidate.get_transient_for()) return false;
             const actor = candidate.get_compositor_private();
-            return (
-              candidate.get_window_type() === Meta.WindowType.NORMAL &&
-              actor &&
-              (mapped.has(actor) || actor.is_mapped())
-            );
+            if (!actor) return false;
+            return mapped.has(actor) || actor.is_mapped() || candidate.minimized ||
+              !candidate.located_on_workspace(Shell.Global.get().workspace_manager.get_active_workspace());
           });
-          const candidate = selectNewWindow(before, candidates);
+          // Shell orders windows by workspace, visibility and recent use.
+          const candidate = custom ? selectNewWindow(before, candidates) : candidates[0];
           if (candidate) resolve(candidate);
+          return !!candidate;
         };
 
         this._cancelLaunch = () => {
@@ -452,12 +421,13 @@ export const QuakeMode = class {
           STARTUP_TIMER_IN_SECONDS,
           () => {
             timerId = 0;
-            reject(new Error("Timed out waiting for a new application window"));
+            reject(new Error("Timed out waiting for an application window"));
             return GLib.SOURCE_REMOVE;
           }
         );
 
-        if (this._profile.launchArgs.trim()) {
+        if (check()) return;
+        if (custom) {
           const exec = app.get_app_info().get_string("Exec");
           if (!exec)
             throw new Error(
@@ -468,8 +438,8 @@ export const QuakeMode = class {
           );
           // The timeout owns the window wait, never the application's lifetime.
           Gio.Subprocess.new(argv, Gio.SubprocessFlags.NONE);
-        } else {
-          app.open_new_window(-1);
+        } else if (!before.length && app.state === Shell.AppState.STOPPED) {
+          app.activate();
         }
         check();
       });
@@ -479,9 +449,12 @@ export const QuakeMode = class {
     if (!this._app) return;
 
     const actor = win.get_compositor_private();
-    if (!actor) throw new Error("Window disappeared during startup");
+    if (!actor || !app.get_windows().includes(win))
+      throw new Error("Window disappeared during startup");
     this._appWindow = win;
-    actor.set_name(this._actorName);
+    const pid = win.get_pid();
+    const start = processStartTime(pid);
+    this._lastClient = start ? { pid, start } : null;
     this._registerActor(actor);
     this._appWindowUnmanagedId = win.connect("unmanaged", () => this._onWindowUnmanaged());
     this._configureSkipTaskbarProperty();

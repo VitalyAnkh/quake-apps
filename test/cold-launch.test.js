@@ -2,6 +2,7 @@
 /* eslint jsdoc/require-jsdoc: off */
 
 import assert from "node:assert/strict";
+import { Buffer } from "node:buffer";
 import { readFileSync } from "node:fs";
 import { describe, it } from "node:test";
 import { URL } from "node:url";
@@ -38,23 +39,37 @@ function fixture(launchArgs = "") {
         ...signals(),
         get_compositor_private: () => null,
         get_window_type: () => 1,
+        get_transient_for: () => null,
+        get_pid: () => 123,
+        located_on_workspace: () => true,
         has_focus: () => true,
         stick() {},
     };
-    const actor = { set_name() {}, is_mapped: () => false, get_name: () => "" };
+    const actor = { is_mapped: () => false };
     let windows = [];
     let timer = null;
     const calls = [];
     app.get_windows = () => [...windows];
-    app.open_new_window = () => calls.push("desktop");
+    app.state = "stopped";
+    app.get_name = () => "Test Terminal";
+    app.activate = () => calls.push("desktop");
     app.get_app_info = () => ({ get_string: () => "app %U" });
     const globals = {
         PACKAGE_VERSION: "51",
         selectNewWindow,
         buildLaunchCommand,
-        Shell: { Global: { get: () => ({ window_manager: wm, display }) } },
+        Shell: {
+            Global: { get: () => ({
+                window_manager: wm, display,
+                workspace_manager: { get_active_workspace: () => ({}) },
+            }) },
+            AppState: { STOPPED: "stopped", STARTING: "starting", RUNNING: "running" },
+        },
+        Main: { notify: () => calls.push("notify") },
+        _: text => text,
         Meta: { WindowType: { NORMAL: 1 } },
         GLib: {
+            file_get_contents: () => [true, Buffer.from(`123 (app (1)) S ${"0 ".repeat(18)}9012 0`)],
             timeout_add_seconds: (_p, _s, cb) => {
                 timer = cb;
                 return 1;
@@ -78,7 +93,6 @@ function fixture(launchArgs = "") {
     const mode = Object.assign(Object.create(Mode.prototype), {
         _app: app,
         _profile: { launchArgs },
-        _actorName: "test",
         _windowStateRestorer: {
             recordBeforeStick() {},
             recordStickMutation() {},
@@ -98,9 +112,20 @@ function fixture(launchArgs = "") {
         win,
         actor,
         calls,
-        associate() {
-            windows = [win];
+        associate(...list) {
+            windows = list.length ? list : [win];
             app.emit("windows-changed");
+        },
+        withdraw() {
+            windows = [];
+            win.emit("unmanaged");
+            app.emit("windows-changed");
+        },
+        processExited() {
+            globals.GLib.file_get_contents = () => { throw new Error("no process"); };
+        },
+        pidReused() {
+            globals.GLib.file_get_contents = () => [true, Buffer.from(`123 (app) S ${"0 ".repeat(18)}9910 0`)];
         },
         map() {
             win.get_compositor_private = () => actor;
@@ -156,4 +181,64 @@ describe("cold launch", () => {
         ctx.map();
         assert.deepEqual(ctx.calls, ["desktop"]);
     });
+    for (const state of ["minimized", "other workspace", "already mapped"]) {
+        it(`reuses a normal, ${state} window instead of requesting a new one`, async () => {
+            const ctx = fixture();
+            ctx.app.state = "running";
+            ctx.map();
+            ctx.win.minimized = state === "minimized";
+            ctx.win.located_on_workspace = () => state !== "other workspace";
+            ctx.actor.is_mapped = () => state === "already mapped";
+            const dialog = { ...ctx.win, get_transient_for: () => ctx.win };
+            const other = { ...ctx.win };
+            ctx.associate(dialog, ctx.win, other);
+            await ctx.mode.toggle();
+            assert.equal(ctx.mode.appWindow, ctx.win);
+            assert.deepEqual(ctx.calls, ["show"]);
+            ctx.checkClean();
+        });
+    }
+    it("waits for another launch to map and coalesces repeated toggles", async () => {
+        const ctx = fixture();
+        ctx.app.state = "starting";
+        const ready = ctx.mode.toggle();
+        await ctx.mode.toggle();
+        ctx.associate();
+        ctx.map();
+        await ready;
+        assert.deepEqual(ctx.calls, ["show"]);
+        ctx.checkClean();
+    });
+    it("detects a withdrawn live client even when Shell calls the app stopped", async () => {
+        const ctx = fixture();
+        const ready = ctx.mode.toggle();
+        ctx.associate();
+        ctx.map();
+        await ready;
+        ctx.withdraw();
+        await ctx.mode.toggle();
+        assert.deepEqual(ctx.calls, ["desktop", "show", "notify"]);
+        ctx.actor.is_mapped = () => true;
+        ctx.associate();
+        await ctx.mode.toggle();
+        assert.deepEqual(ctx.calls, ["desktop", "show", "notify", "show"]);
+        ctx.checkClean();
+    });
+    for (const event of ["processExited", "pidReused"]) {
+        it(`permits a fresh launch after the previous client is gone (${event})`, async () => {
+            const ctx = fixture();
+            const first = ctx.mode.toggle();
+            ctx.associate();
+            ctx.map();
+            await first;
+            ctx.withdraw();
+            ctx[event]();
+            const second = ctx.mode.toggle();
+            ctx.associate();
+            ctx.map();
+            await second;
+            assert.deepEqual(ctx.calls, ["desktop", "show", "desktop", "show"]);
+            ctx.checkClean();
+        });
+    }
 });
