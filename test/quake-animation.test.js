@@ -60,6 +60,31 @@ it("restores the window offset on teardown and ignores a stale completion", () =
     assert.equal(win.minimized, false);
 });
 
+it("drops an unmanaged X11 window without touching its disposed actor", () => {
+    const { mode, win, actor, starts, display } = fixture();
+    const app = mode._app;
+    const disconnected = [];
+    win.disconnect = id => disconnected.push(id);
+    display.disconnect = id => disconnected.push(id);
+    mode._appWindowUnmanagedId = "unmanaged";
+    mode._appWindowFocusId = "focus";
+    mode._registeredActor = actor;
+    mode._patchCoordinator = { unregisterActor: old => assert.equal(old, actor) };
+    mode._hideAppWithAnimationBottomUp();
+
+    win.get_compositor_private = () => assert.fail("read a withdrawn window");
+    actor.get_transition = () => assert.fail("read a disposed actor");
+    mode._windowStateRestorer.restore = () => assert.fail("restored a withdrawn window");
+    mode._onWindowUnmanaged();
+    starts[0].onStopped(true);
+    assert.deepEqual(disconnected, ["focus", "unmanaged"]);
+    assert.equal(mode._registeredActor, null);
+    assert.equal(mode._appWindow, null);
+    assert.equal(mode._app, app);
+    assert.equal(mode._internalState, "READY");
+    assert.equal(win.minimized, false);
+});
+
 it("shows and minimizes synchronously at zero duration without leaving an offset", () => {
     const { mode, win, actor } = fixture(0);
     mode._showAppWithAnimationTopDown();

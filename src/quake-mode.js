@@ -199,7 +199,7 @@ export const QuakeMode = class {
             _log(
               `*** QuakeApps@Unmanaged Called unmanaged after suspend or lockscreen ***`
             );
-            this.destroy();
+            this._onWindowUnmanaged();
           }
         );
       }
@@ -305,23 +305,6 @@ export const QuakeMode = class {
   }
 
   /**
-   * Returns the best actor candidate for destroy-time cleanup.
-   *
-   * @returns {object | null} Actor controlled by this instance, when available.
-   */
-  _getActorForCleanup() {
-    let actor = null;
-
-    try {
-      actor = this._appWindow ? this._appWindow.get_compositor_private() : null;
-    } catch (error) {
-      _log(`*** QuakeApps@_getActorForCleanup - ${error} ***`);
-    }
-
-    return actor ?? this._registeredActor;
-  }
-
-  /**
    * Clears this profile's actor name without aborting destroy.
    *
    * @param {object | null} actor - Actor candidate.
@@ -341,32 +324,38 @@ export const QuakeMode = class {
     }
   }
 
-  destroy() {
-    _log(`*** QuakeApps@destroy - Starting destroy action ***`);
-    const actor = this._getActorForCleanup();
-
+  /** Disconnects the display listener and drops bookkeeping for this window. */
+  _forgetWindow() {
     if (this._appWindowFocusId) {
       Shell.Global.get().display.disconnect(this._appWindowFocusId);
       this._appWindowFocusId = null;
     }
-    this._cancelSlide();
-    this._clearControlledActorName(actor);
-    this._windowStateRestorer.restore(this._appWindow);
-
-    this._cancelLaunch?.();
-
-    if (this._appWindowUnmanagedId && this.appWindow) {
-      this.appWindow.disconnect(this._appWindowUnmanagedId);
+    if (this._appWindowUnmanagedId) {
+      this._appWindow.disconnect(this._appWindowUnmanagedId);
       this._appWindowUnmanagedId = null;
     }
-
     this._unregisterRegisteredActor();
-
-    this._app = null;
     this._appWindow = null;
     this._windowStateRestorer.clear();
-    this._internalState = QuakeMode.LIFECYCLE.DEAD;
     this._isTaskbarConfigured = null;
+  }
+
+  /** Mutter may have disposed the native actor before emitting unmanaged. */
+  _onWindowUnmanaged() {
+    this._slide = null;
+    this._forgetWindow();
+    this._internalState = QuakeMode.LIFECYCLE.READY;
+  }
+
+  /** Releases a live window when its profile or the extension is disabled. */
+  destroy() {
+    this._cancelLaunch?.();
+    this._cancelSlide();
+    this._clearControlledActorName(this._appWindow?.get_compositor_private());
+    this._windowStateRestorer.restore(this._appWindow);
+    this._forgetWindow();
+    this._app = null;
+    this._internalState = QuakeMode.LIFECYCLE.DEAD;
   }
 
   /**
@@ -494,7 +483,7 @@ export const QuakeMode = class {
     this._appWindow = win;
     actor.set_name(this._actorName);
     this._registerActor(actor);
-    this._appWindowUnmanagedId = win.connect("unmanaged", () => this.destroy());
+    this._appWindowUnmanagedId = win.connect("unmanaged", () => this._onWindowUnmanaged());
     this._configureSkipTaskbarProperty();
     this._handleAlwaysOnTop();
     this._windowStateRestorer.recordBeforeStick(win);
