@@ -1,0 +1,6 @@
+{
+    "uuid": "quake-smoke@local",
+    "name": "Quake Apps isolated test driver",
+    "description": "Test-only driver for the disposable headless Shell session",
+    "shell-version": ["51"]
+}

@@ -91,11 +91,38 @@ npm ci
 make install
 ```
 
-4. Make your changes to the code
-5. Start a nested GNOME Shell session to test your changes
+4. Make your changes, run the unit tests and build a test package:
 
 ```bash
-dbus-run-session -- gnome-shell --nested --wayland
+npm run check
+make pack
+```
+
+### Isolated Shell tests
+
+On GNOME Shell 51, test the built archive without installing it or restarting
+the current desktop. The runner requires Bash, GJS with GTK 4 and GLibUnix,
+Xwayland, D-Bus, GLib tools, GNU timeout and unzip. It uses a temporary HOME,
+private settings and session bus, a virtual monitor and disposable GTK clients.
+
+```bash
+bash scripts/shell-smoke/run.sh
+QUAKE_TEST_ROUNDS=20 bash scripts/shell-smoke/run.sh
+```
+
+Both Wayland and X11 are tested by default. Use `QUAKE_TEST_BACKENDS=wayland`
+for a Wayland-only run. The tests exercise the real Shell actor lifecycle,
+rapid toggles, interrupted close, session protection and shortcut writes.
+The test driver is not part of the release. Do not install it in a live session.
+
+To test preferences separately, use an isolated X server with the Shell
+Extensions resources and typelibs available. Pass the resource directory and
+an unpacked extension directory ending in `gnome-shell/extensions/<UUID>`
+with compiled schemas to `scripts/smoke-spin-save.js`:
+
+```bash
+LC_ALL=C.UTF-8 GSETTINGS_BACKEND=memory GDK_BACKEND=x11 xvfb-run -a \
+  dbus-run-session -- gjs -m scripts/smoke-spin-save.js "$resources" "$extension_dir"
 ```
 
 ### Release Process
