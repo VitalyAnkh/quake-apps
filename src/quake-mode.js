@@ -517,8 +517,10 @@ export const QuakeMode = class {
     const parent = actor?.get_parent();
     if (!parent) return;
     parent.set_child_above_sibling(actor, null);
-    Main.wm.skipNextEffect(actor);
-    if (actor.meta_window.minimized) actor.meta_window.unminimize();
+    if (actor.meta_window.minimized) {
+      Main.wm.skipNextEffect(actor);
+      actor.meta_window.unminimize();
+    }
     Main.activateWindow(actor.meta_window);
     this._startSlide(actor, "show");
   }

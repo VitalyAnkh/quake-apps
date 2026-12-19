@@ -133,19 +133,23 @@ export class ShellPatchCoordinator {
     actor,
     types
   ) {
+    // Shell consumes skipNextEffect() here, including coalesced effects.
+    const shouldAnimate = this._callOriginalShouldAnimateActor(
+      originalShouldAnimateActor,
+      shellWindowManager,
+      actor,
+      types
+    );
+
     if (
+      shouldAnimate &&
       this._shouldUseManagedCloseAnimation(actor) &&
       typeof actor.ease === "function"
     ) {
       return this._installManagedCloseAnimation(actor);
     }
 
-    return this._callOriginalShouldAnimateActor(
-      originalShouldAnimateActor,
-      shellWindowManager,
-      actor,
-      types
-    );
+    return shouldAnimate;
   }
 
   /**

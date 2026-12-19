@@ -10,7 +10,8 @@ const source = readFileSync("src/quake-mode.js", "utf8")
 
 function fixture(duration = 500) {
     const display = {};
-    const main = { wm: { skipNextEffect() {} }, activateWindow() {} };
+    const skipped = new Set();
+    const main = { wm: { skipNextEffect: actor => skipped.add(actor) }, activateWindow() {} };
     const Mode = new Function("PACKAGE_VERSION", "Clutter", "Main", "Shell", "Meta",
         `${source}\nreturn QuakeMode;`)("51.1", { AnimationMode: {} }, main,
         { Global: { get: () => ({ display }) } }, { WindowClientType: { WAYLAND: 1 } });
@@ -47,8 +48,22 @@ function fixture(duration = 500) {
         _app: {}, _appWindow: win, _profile: { window: { autoHide: true, animationTime: duration } },
         _windowStateRestorer: { restore() {}, clear() {} },
     });
-    return { mode, win, actor, starts, display };
+    return { mode, win, actor, starts, display, skipped };
 }
+
+it("only requests a skipped effect when actually unminimizing", () => {
+    const { mode, win, actor, skipped } = fixture(0);
+    mode._showAppWithAnimationTopDown();
+    assert.equal(skipped.size, 0);
+    win.minimized = true;
+    win.unminimize = () => {
+        assert.equal(skipped.delete(actor), true);
+        win.minimized = false;
+    };
+    mode._showAppWithAnimationTopDown();
+    assert.equal(win.minimized, false);
+    assert.equal(skipped.size, 0);
+});
 
 it("restores the window offset on teardown and ignores a stale completion", () => {
     const { mode, win, actor, starts } = fixture();
