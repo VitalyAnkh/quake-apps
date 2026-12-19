@@ -895,7 +895,7 @@ function getAppDisplayName(app) {
  * @param {string} appId - Desktop application id.
  * @returns {Gio.AppInfo | null} Desktop application info.
  */
-function getDesktopAppInfo(appId) {
+export function getDesktopAppInfo(appId) {
   if (!appId) {
     return null;
   }

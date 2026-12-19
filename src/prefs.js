@@ -19,7 +19,6 @@
  */
 
 import Adw from "gi://Adw";
-import Gio from "gi://Gio";
 import Gtk from "gi://Gtk";
 import {
   ExtensionPreferences,
@@ -35,6 +34,7 @@ import {
 import {
   ProfileEditorDialog,
   getAppIconImage,
+  getDesktopAppInfo,
   getProfileValidationErrorBody,
   isShortcutAcceleratorStringValid,
 } from "./prefs-profile-dialog.js";
@@ -129,7 +129,7 @@ export default class QuakeAppsPreferences extends ExtensionPreferences {
    * @returns {Adw.ActionRow} Profile row.
    */
   _createProfileRow(window, settings, profiles, profile, profileIndex) {
-    const app = this._findApp(profile.appId);
+    const app = getDesktopAppInfo(profile.appId);
     const row = new Adw.ActionRow({ use_markup: false, activatable: true });
     row.title = app ? app.get_display_name() : _("Application not found");
     const [parsed, key, modifiers] = Gtk.accelerator_parse(profile.shortcut);
@@ -345,19 +345,5 @@ export default class QuakeAppsPreferences extends ExtensionPreferences {
   _addProfileGroupRow(group, rows, row) {
     group.add(row);
     rows.push(row);
-  }
-
-  /**
-   * Finds a visible app by desktop application id.
-   *
-   * @param {string} appId - Desktop application id.
-   * @returns {Gio.AppInfo | null} Matching app info.
-   */
-  _findApp(appId) {
-    if (!appId) {
-      return null;
-    }
-
-    return Gio.app_info_get_all().find((app) => app.get_id() === appId) ?? null;
   }
 }

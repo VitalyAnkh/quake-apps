@@ -113,6 +113,10 @@ if (comboRow.use_markup || ![...widgets(comboRow)].some(w =>
     w instanceof Gtk.Label && w.get_text().startsWith(expectedLabel)))
     throw new Error("Shortcut label was parsed as markup");
 print("Shortcut label checks passed");
+const missing = { ...combo, appId: "org.example.QuakeAppsUnavailable.desktop" };
+if (prefs._createProfileRow(parent, settings, [missing], missing, 0).title !== "Application not found")
+    throw new Error("Missing app did not render the fallback");
+print("App lookup checks passed");
 const toggle = firstRow().find(w => w instanceof Gtk.Switch);
 const edited = current()[0];
 edited.window.animationTime = 63;
