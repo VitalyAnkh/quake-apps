@@ -18,6 +18,7 @@
  * If this extension breaks your desktop you get to keep all of the pieces...
  */
 
+import GLib from "gi://GLib";
 import Meta from "gi://Meta";
 import Shell from "gi://Shell";
 import {
@@ -25,6 +26,7 @@ import {
   gettext as _,
 } from "resource:///org/gnome/shell/extensions/extension.js";
 import * as Main from "resource:///org/gnome/shell/ui/main.js";
+import { ClientRegistry } from "./client-registry.js";
 import { isHotkeyRuntimeReady } from "./extension-runtime-guards.js";
 import { PendingProfileActions } from "./pending-profile-actions.js";
 import { ProfileBindingController } from "./profile-binding-controller.js";
@@ -40,6 +42,27 @@ import { ShellPatchCoordinator } from "./shell-patch-coordinator.js";
 const PROFILE_ACTION_MODES =
   Shell.ActionMode.NORMAL | Shell.ActionMode.OVERVIEW | Shell.ActionMode.POPUP;
 
+const CLIENT_STATE = "quake-apps-clients-v1";
+const CLIENT_TYPE = "a(ssus)";
+
+/**
+ * Load identities from the current desktop session, not from user preferences.
+ *
+ * @returns {ClientRegistry} Bounded registry shared by this generation's modes.
+ */
+function loadClients() {
+  const shell = Shell.Global.get();
+  let rows;
+  try {
+    rows = shell.get_runtime_state(CLIENT_TYPE, CLIENT_STATE)?.deepUnpack();
+  } catch (error) {
+    console.warn(`Quake Apps: could not read session identities: ${error}`);
+  }
+  return new ClientRegistry(rows, records => shell.set_runtime_state(
+    CLIENT_STATE, records.length ? new GLib.Variant(CLIENT_TYPE, records) : null
+  ));
+}
+
 export default class QuakeAppsExtension extends Extension {
   enable() {
     this._isEnabled = true;
@@ -47,6 +70,7 @@ export default class QuakeAppsExtension extends Extension {
     this._runtimeGeneration = Symbol("quake-apps-runtime");
     this._settings = this.getSettings();
     this._appSystem = Shell.AppSystem.get_default();
+    this._clients = loadClients();
     this._profiles = [];
     this._profilesById = new Map();
     this._quakeModesByProfileId = new Map();
@@ -145,6 +169,7 @@ export default class QuakeAppsExtension extends Extension {
     } finally {
       this._settings = null;
       this._appSystem = null;
+      this._clients = null;
       this._profiles = [];
       this._profilesById = null;
       this._quakeModesByProfileId = null;
@@ -186,6 +211,7 @@ export default class QuakeAppsExtension extends Extension {
       }
     }
 
+    this._clients?.reconcile(loadedProfiles);
     const nextProfiles = getValidRuntimeProfiles(loadedProfiles);
     const actions = this._pendingProfileActions.merge(
       this._bindingController.includeMissingRegistrationActions(
@@ -439,7 +465,7 @@ export default class QuakeAppsExtension extends Extension {
         return;
       }
 
-      quakeMode = new QuakeMode(app, profile, this._patchCoordinator);
+      quakeMode = new QuakeMode(app, profile, this._patchCoordinator, this._clients);
       this._quakeModesByProfileId.set(profileId, quakeMode);
     }
 

@@ -15,6 +15,7 @@ pack: compile
 	rm -v "$(PACKED_EXTENSION_FILE)"; \
 	fi
 	@gnome-extensions pack --podir=po \
+		--extra-source='client-registry.js' \
 		--extra-source='quake-mode.js' \
 		--extra-source='extension-runtime-guards.js' \
 		--extra-source='pending-profile-actions.js' \

@@ -116,8 +116,9 @@ export const QuakeMode = class {
    * @param {Shell.App} app - The application instance.
    * @param {object} profile - Normalized profile configuration.
    * @param {import("./shell-patch-coordinator.js").ShellPatchCoordinator} patchCoordinator - Shared shell patch coordinator.
+   * @param {import("./client-registry.js").ClientRegistry} clients - Session client identities.
    */
-  constructor(app, profile, patchCoordinator) {
+  constructor(app, profile, patchCoordinator, clients) {
     _log(
       `*** QuakeApps@constructor - IsWayland = ${SHELL_VERSION >= 50 || Meta.is_wayland_compositor()} ***`
     );
@@ -132,7 +133,7 @@ export const QuakeMode = class {
     this._windowStateRestorer = new WindowStateRestorer({
       warn: (message) => _log(message),
     });
-    this._lastClient = null;
+    this._clients = clients;
     this._internalState = QuakeMode.LIFECYCLE.READY;
 
     this._cancelLaunch = null;
@@ -309,7 +310,7 @@ export const QuakeMode = class {
     this._cancelSlide();
     this._windowStateRestorer.restore(this._appWindow);
     this._forgetWindow();
-    this._lastClient = null;
+    this._clients = null;
     this._app = null;
     this._internalState = QuakeMode.LIFECYCLE.DEAD;
   }
@@ -369,12 +370,14 @@ export const QuakeMode = class {
     const before = app.get_windows();
     const custom = this._profile.launchArgs.trim();
     // X11 clients can withdraw every window and appear STOPPED to Shell.
-    const client = this._lastClient;
-    if (!custom && !before.length && client &&
-        processStartTime(client.pid) === client.start) {
-      this._internalState = QuakeMode.LIFECYCLE.READY;
-      Main.notify(app.get_name(), _("Show the application's hidden windows to resume your session."));
-      return;
+    const client = this._clients.lookup(this._profile);
+    if (!before.length && client) {
+      if (processStartTime(client.pid) === client.start) {
+        this._internalState = QuakeMode.LIFECYCLE.READY;
+        Main.notify(app.get_name(), _("Show the application's hidden windows to resume your session."));
+        return;
+      }
+      this._clients.remember(this._profile, null);
     }
     // Shell may associate a window with its application before or after map.
     const mapped = new WeakSet();
@@ -452,9 +455,11 @@ export const QuakeMode = class {
     if (!actor || !app.get_windows().includes(win))
       throw new Error("Window disappeared during startup");
     this._appWindow = win;
-    const pid = win.get_pid();
-    const start = processStartTime(pid);
-    this._lastClient = start ? { pid, start } : null;
+    if (!custom) {
+      const pid = win.get_pid();
+      const start = processStartTime(pid);
+      this._clients.remember(this._profile, start ? { pid, start } : null);
+    }
     this._registerActor(actor);
     this._appWindowUnmanagedId = win.connect("unmanaged", () => this._onWindowUnmanaged());
     this._configureSkipTaskbarProperty();

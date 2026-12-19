@@ -8,6 +8,7 @@ import { describe, it } from "node:test";
 import { URL } from "node:url";
 import { selectNewWindow } from "../src/window-selection.js";
 import { buildLaunchCommand } from "../src/launch-command.js";
+import { ClientRegistry } from "../src/client-registry.js";
 
 const source = readFileSync(
     new URL("../src/quake-mode.js", import.meta.url),
@@ -31,7 +32,7 @@ function signals() {
     };
 }
 
-function fixture(launchArgs = "") {
+function fixture(launchArgs = "", clients = new ClientRegistry([], () => {})) {
     const app = signals();
     const wm = signals();
     const display = signals();
@@ -92,7 +93,8 @@ function fixture(launchArgs = "") {
     )(...Object.values(globals));
     const mode = Object.assign(Object.create(Mode.prototype), {
         _app: app,
-        _profile: { launchArgs },
+        _profile: { id: "p_test", appId: "test.desktop", launchArgs },
+        _clients: clients,
         _windowStateRestorer: {
             recordBeforeStick() {},
             recordStickMutation() {},
@@ -223,6 +225,21 @@ describe("cold launch", () => {
         await ctx.mode.toggle();
         assert.deepEqual(ctx.calls, ["desktop", "show", "notify", "show"]);
         ctx.checkClean();
+    });
+    it("guards a withdrawn client after re-enabling with a new registry", async () => {
+        let snapshot;
+        const ctx = fixture("", new ClientRegistry([], rows => { snapshot = rows; }));
+        const first = ctx.mode.toggle();
+        ctx.associate();
+        ctx.map();
+        await first;
+        ctx.withdraw();
+        ctx.mode.destroy();
+        assert.deepEqual(snapshot, [["p_test", "test.desktop", 123, "9012"]]);
+        const again = fixture("", new ClientRegistry(snapshot, () => {}));
+        await again.mode.toggle();
+        assert.deepEqual(again.calls, ["notify"]);
+        again.checkClean();
     });
     for (const event of ["processExited", "pidReused"]) {
         it(`permits a fresh launch after the previous client is gone (${event})`, async () => {
