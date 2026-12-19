@@ -7,6 +7,7 @@ import * as preferencesValidation from "../src/prefs-profile-validation.js";
 import {
   buildProfileDeleteCandidate,
   buildProfileEnableToggleCandidate,
+  buildProfileRowCandidate,
   formatProfileValidationErrors,
   isProfileEnabledActive,
   normalizeProfileForPreferencesEdit,
@@ -24,6 +25,42 @@ function profile(overrides = {}) {
 }
 
 describe("prefs-profile-validation", () => {
+  it("applies a switch to the latest version and preserves unrelated insertions", () => {
+    const before = profile();
+    const inserted = profile({ id: "b", appId: "b.desktop", shortcut: "F9" });
+    const edited = profile({ window: { animationTime: 0 }, future: "keep" });
+    const latest = [inserted, edited];
+    const result = buildProfileRowCandidate(latest, [before], 0, false);
+    assert.equal(result.valid, true);
+    assert.deepEqual(result.profiles, [inserted, { ...edited, enabled: false }]);
+    assert.equal(edited.enabled, true);
+    assert.deepEqual(buildProfileRowCandidate(latest, [edited], 0, null).profiles, [inserted]);
+  });
+
+  it("refuses to delete a changed row or toggle a replaced one", () => {
+    const before = profile();
+    for (const latest of [[], [profile({ appId: "other.desktop" })], [before, before]]) {
+      for (const action of [null, false]) {
+        const result = buildProfileRowCandidate(latest, [before], 0, action);
+        assert.equal(result.valid, false);
+        assert.equal(result.errors[0].code, "profile-changed");
+        assert.equal(result.profiles, latest);
+      }
+    }
+    assert.equal(buildProfileRowCandidate([profile({ shortcut: "F12" })], [before], 0, null).valid, false);
+  });
+
+  it("only repairs ambiguous rows in their original position", () => {
+    const good = profile();
+    for (const id of ["", good.id]) {
+      const damaged = profile({ id, appId: "other.desktop", shortcut: "F11" });
+      const rows = [good, damaged];
+      assert.deepEqual(buildProfileRowCandidate(rows, rows, 1, null).profiles, [good]);
+      assert.equal(buildProfileRowCandidate([damaged, good], rows, 1, null).valid, false);
+      assert.equal(buildProfileRowCandidate(rows, rows, 1, false).valid, false);
+    }
+  });
+
   it("treats non-boolean enabled as inactive for switch rendering", () => {
     assert.equal(isProfileEnabledActive(profile({ enabled: true })), true);
     assert.equal(isProfileEnabledActive(profile({ enabled: false })), false);

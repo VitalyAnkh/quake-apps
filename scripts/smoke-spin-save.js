@@ -53,3 +53,43 @@ for (const ms of [0, 137, 0]) {
     if (actual !== ms) throw new Error(`Typed ${ms}, saved ${actual}`);
     print(`Saved and reloaded ${actual} ms`);
 }
+
+/** @returns {object[]} The latest persisted rows. */
+function current() {
+    return loadProfiles(settings.get_string("profiles"));
+}
+
+/**
+ * Keep a rendered row while simulating another writer.
+ *
+ * @param {object} [backend] - Optional failing settings adapter.
+ * @returns {Gtk.Widget[]} Widgets belonging to the original row.
+ */
+function firstRow(backend = settings) {
+    const rows = current();
+    return [...widgets(prefs._createProfileRow(parent, backend, rows, rows[0], 0))];
+}
+
+const other = createDefaultProfile({ id: "other", appId: "other.desktop", shortcut: "F9" });
+const toggle = firstRow().find(w => w instanceof Gtk.Switch);
+const edited = current()[0];
+edited.window.animationTime = 63;
+settings.set_string("profiles", serializeProfiles([edited, other]));
+toggle.active = false;
+if (current().length !== 2 || current()[0].enabled || current()[0].window.animationTime !== 63)
+    throw new Error("Switch overwrote a newer list");
+
+const remove = firstRow().find(w => w instanceof Gtk.Button && w.icon_name === "user-trash-symbolic");
+const inserted = createDefaultProfile({ id: "new", appId: "new.desktop", shortcut: "F10" });
+settings.set_string("profiles", serializeProfiles([inserted, ...current()]));
+remove.emit("clicked");
+if (current().map(p => p.id).join() !== "new,other")
+    throw new Error("Delete overwrote a concurrent insertion");
+const readOnlySwitch = firstRow({
+    get_string: key => settings.get_string(key),
+    set_string: () => false,
+}).find(w => w instanceof Gtk.Switch);
+readOnlySwitch.active = false;
+if (!readOnlySwitch.active || !current()[0].enabled)
+    throw new Error("Switch did not roll back a rejected write");
+print("Row conflict checks passed");

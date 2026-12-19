@@ -114,6 +114,41 @@ export function loadProfilesForPreferences(rawJson, options = {}) {
 }
 
 /**
+ * Apply a row action to the latest list, not to the rendering snapshot.
+ * An ambiguous or missing ID can only be repaired by deleting an unchanged row.
+ *
+ * @param {object[]} latest - Profiles read just before writing.
+ * @param {object[]} rendered - Snapshot used to build the row.
+ * @param {number} index - Row in the rendering snapshot.
+ * @param {boolean|null} enabled - Desired state, or null to delete the row.
+ * @param {ProfilePreferencesValidationOptions} [options] - Validation hooks.
+ * @returns {{valid: boolean, profiles: object[], errors: ProfileValidationError[]}} Result.
+ */
+export function buildProfileRowCandidate(latest, rendered, index, enabled, options = {}) {
+    const original = rendered[index];
+    const id = original.id;
+    const originalCount = rendered.filter(row => row.id === id).length;
+    const unique = !!id && originalCount === 1;
+    const matches = latest.filter(row => row.id === id);
+    const currentIndex = unique ? latest.indexOf(matches[0]) : index;
+    const current = latest[currentIndex];
+    const deleting = enabled === null;
+    if (!current || matches.length !== originalCount ||
+        (!unique && !deleting) || current.appId !== original.appId ||
+        (deleting && !profilesMatchOriginal(current, original))) {
+        return {
+            valid: false, profiles: latest,
+            errors: [createValidationError({
+                code: "profile-changed", scope: "profile", profileIndex: index, profileId: id,
+            })],
+        };
+    }
+    return deleting
+        ? buildProfileDeleteCandidateByIndex(latest, currentIndex, options)
+        : buildProfileEnableToggleCandidate(latest, id, enabled, options);
+}
+
+/**
  * Builds and validates the profile list that would be saved by deleting a profile.
  *
  * The current list may already be damaged; only the post-delete candidate is

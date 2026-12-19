@@ -27,12 +27,10 @@ import {
 } from "resource:///org/gnome/Shell/Extensions/js/extensions/prefs.js";
 import { serializeProfiles } from "./profile-store.js";
 import {
-  buildProfileDeleteCandidateByIndex,
-  buildProfileEnableToggleCandidate,
+  buildProfileRowCandidate,
   buildProfileSaveCandidate,
   isProfileEnabledActive,
   loadProfilesForPreferences,
-  validateProfileSaveCandidate,
 } from "./prefs-profile-validation.js";
 import {
   ProfileEditorDialog,
@@ -154,46 +152,34 @@ export default class QuakeAppsPreferences extends ExtensionPreferences {
 
     let resettingEnableSwitch = false;
 
-    enableSwitch.connect("notify::active", () => {
-      if (resettingEnableSwitch) {
-        return;
+    const saveRow = enabled => {
+      const latest = loadProfilesForPreferences(settings.get_string("profiles"));
+      if (!latest.validRaw) {
+        this._showValidationError(window, latest.loadErrors);
+        return false;
       }
-
-      const toggleResult = buildProfileEnableToggleCandidate(
-        profiles,
-        profile.id,
-        enableSwitch.active,
-        {
-          isShortcutAcceleratorValid: isShortcutAcceleratorStringValid,
-        }
+      const candidate = buildProfileRowCandidate(
+        latest.profiles, profiles, profileIndex, enabled,
+        { isShortcutAcceleratorValid: isShortcutAcceleratorStringValid }
       );
-
-      if (!toggleResult.valid) {
-        this._showValidationError(window, toggleResult.errors);
-        resettingEnableSwitch = true;
-        enableSwitch.active = isProfileEnabledActive(profile);
-        resettingEnableSwitch = false;
-        return;
+      if (!candidate.valid) {
+        this._showValidationError(window, candidate.errors);
+        return false;
       }
-
-      this._saveProfiles(window, settings, toggleResult.profiles);
+      return this._writeProfiles(window, settings, candidate.profiles);
+    };
+    enableSwitch.connect("notify::active", () => {
+      if (!resettingEnableSwitch && !saveRow(enableSwitch.active)) {
+        resettingEnableSwitch = true;
+        const latest = loadProfilesForPreferences(settings.get_string("profiles"));
+        const current = latest.profiles.find(item => item.id === profile.id);
+        enableSwitch.active = isProfileEnabledActive(current ?? profile);
+        resettingEnableSwitch = false;
+      }
     });
 
     deleteButton.connect("clicked", () => {
-      const deleteResult = buildProfileDeleteCandidateByIndex(
-        profiles,
-        profileIndex,
-        {
-          isShortcutAcceleratorValid: isShortcutAcceleratorStringValid,
-        }
-      );
-
-      if (!deleteResult.valid) {
-        this._showValidationError(window, deleteResult.errors);
-        return;
-      }
-
-      this._saveProfiles(window, settings, deleteResult.profiles);
+      saveRow(null);
     });
 
     row.connect("activated", () => {
@@ -279,39 +265,6 @@ export default class QuakeAppsPreferences extends ExtensionPreferences {
   }
 
   /**
-   * Validates and persists profiles to GSettings through the profile store serializer.
-   *
-   * @param {Adw.PreferencesWindow} window - Parent preferences window.
-   * @param {Gio.Settings} settings - Extension settings.
-   * @param {object[]} profiles - Profiles to save.
-   * @returns {boolean} Whether the candidate was written.
-   */
-  _saveProfiles(window, settings, profiles) {
-    const loadResult = loadProfilesForPreferences(
-      settings.get_string("profiles"),
-      {
-        warn: (message) => console.warn(message),
-      }
-    );
-
-    if (!loadResult.validRaw) {
-      this._showValidationError(window, loadResult.loadErrors);
-      return false;
-    }
-
-    const saveResult = validateProfileSaveCandidate(profiles, {
-      isShortcutAcceleratorValid: isShortcutAcceleratorStringValid,
-    });
-
-    if (!saveResult.shouldWrite) {
-      this._showValidationError(window, saveResult.errors);
-      return false;
-    }
-
-    return this._writeProfiles(window, settings, saveResult.profiles);
-  }
-
-  /**
    * Writes an already validated list, leaving the draft open on write failure.
    *
    * @param {Adw.PreferencesWindow} window - Parent for error messages.
@@ -320,7 +273,11 @@ export default class QuakeAppsPreferences extends ExtensionPreferences {
    * @returns {boolean} Whether GSettings accepted the write.
    */
   _writeProfiles(window, settings, profiles) {
-    if (settings.set_string("profiles", serializeProfiles(profiles))) return true;
+    try {
+      if (settings.set_string("profiles", serializeProfiles(profiles))) return true;
+    } catch (error) {
+      console.warn(`Quake Apps: profile write failed: ${error}`);
+    }
     window.add_toast(new Adw.Toast({ title: _("Could not write profile settings.") }));
     return false;
   }
