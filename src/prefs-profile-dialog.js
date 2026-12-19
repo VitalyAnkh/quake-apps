@@ -271,7 +271,7 @@ export function openShortcutEditor(page, onShortcut) {
   const editor = new Adw.Window({
     modal: true,
     transient_for: page.get_root(),
-    hide_on_close: true,
+    destroy_with_parent: true,
     width_request: 400,
     height_request: 300,
     resizable: false,

@@ -16,7 +16,9 @@ const { ExtensionPreferences } = await import("resource:///org/gnome/Shell/Exten
 const dir = Gio.File.new_for_path(path);
 const metadata = JSON.parse(new TextDecoder().decode(dir.get_child("metadata.json").load_contents(null)[1]));
 const { default: Preferences } = await import(dir.get_child("prefs.js").get_uri());
-const { isShortcutAcceleratorStringValid } = await import(dir.get_child("prefs-profile-dialog.js").get_uri());
+const { isShortcutAcceleratorStringValid, openShortcutEditor } = await import(
+    dir.get_child("prefs-profile-dialog.js").get_uri()
+);
 for (const key of ["b", "<Shift>b", "space", "Return", "<Shift>Tab", "1"]) {
     if (isShortcutAcceleratorStringValid(key)) throw new Error(`Unsafe global shortcut ${key}`);
 }
@@ -84,6 +86,17 @@ function firstRow(backend = settings) {
 
 prefs._openProfileEditor(parent, settings, current()[0], 0);
 const screenDialog = Gtk.Window.list_toplevels().find(win => win.transient_for === parent);
+const modals = () => Gtk.Window.list_toplevels().filter(win => win.transient_for === screenDialog);
+for (let i = 0; i < 12; i++) {
+    openShortcutEditor(screenDialog._page, () => {
+        throw new Error("Closing the shortcut prompt changed the accelerator");
+    });
+    const prompt = modals().find(win => win.visible);
+    if (!prompt) throw new Error("No shortcut capture window");
+    prompt.close();
+    if (modals().length) throw new Error("Cancelled shortcut prompt was hidden instead of destroyed");
+}
+print("Shortcut cancellation checks passed");
 if (screenDialog._monitorScreenRow.selected_item.value !== 2)
     throw new Error("Display selection lost its stored index");
 screenDialog._monitorScreenRow.selected = 0;
