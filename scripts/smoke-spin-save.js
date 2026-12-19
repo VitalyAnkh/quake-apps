@@ -20,7 +20,10 @@ const prefs = new Preferences({ ...metadata, dir, path });
 ExtensionPreferences.lookupByUUID = uuid => uuid === metadata.uuid ? prefs : null;
 const settings = prefs.getSettings();
 const { createDefaultProfile, serializeProfiles, loadProfiles } = await import(dir.get_child("profile-store.js").get_uri());
-const profile = createDefaultProfile({ id: "p_test", appId: "org.gnome.Calculator.desktop", shortcut: "F8" });
+const profile = createDefaultProfile({
+    id: "p_test", appId: "org.gnome.Calculator.desktop", shortcut: "F8",
+    window: { monitorMode: "selected", monitorScreen: 2 },
+});
 settings.set_string("profiles", serializeProfiles([profile]));
 const parent = new Adw.PreferencesWindow({ default_width: 800, default_height: 700 });
 
@@ -48,6 +51,7 @@ for (const ms of [0, 137, 0]) {
     settings.set_string("profiles", serializeProfiles(latest));
     save.emit("clicked");
     const saved = loadProfiles(settings.get_string("profiles"))[0].window;
+    if (saved.monitorScreen !== 2) throw new Error("Lost the disconnected display");
     if (saved.horizontalSize !== width) throw new Error("Concurrent width edit was lost");
     const actual = saved.animationTime;
     if (actual !== ms) throw new Error(`Typed ${ms}, saved ${actual}`);
@@ -69,6 +73,15 @@ function firstRow(backend = settings) {
     const rows = current();
     return [...widgets(prefs._createProfileRow(parent, backend, rows, rows[0], 0))];
 }
+
+prefs._openProfileEditor(parent, settings, current()[0], 0);
+const screenDialog = Gtk.Window.list_toplevels().find(win => win.transient_for === parent);
+if (screenDialog._monitorScreenRow.selected_item.value !== 2)
+    throw new Error("Display selection lost its stored index");
+screenDialog._monitorScreenRow.selected = 0;
+screenDialog._saveProfile();
+if (current()[0].window.monitorScreen !== 0) throw new Error("Could not select the first display");
+print("Offline monitor checks passed");
 
 const other = createDefaultProfile({ id: "other", appId: "other.desktop", shortcut: "F9" });
 const toggle = firstRow().find(w => w instanceof Gtk.Switch);

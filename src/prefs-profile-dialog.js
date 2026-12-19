@@ -728,13 +728,15 @@ export const ProfileEditorDialog = GObject.registerClass(
         );
       }
 
-      const selectedMonitorScreen = clamp(
-        this._profile.window.monitorScreen,
-        0,
-        model.get_n_items() - 1
-      );
-
-      this._updateWindow({ monitorScreen: selectedMonitorScreen });
+      const savedScreen = this._profile.window.monitorScreen;
+      const selectedMonitorScreen = Math.min(savedScreen, model.get_n_items());
+      if (savedScreen >= model.get_n_items()) {
+        // The runtime falls back to the primary display while this one is offline.
+        model.append(new GenericObjectModel(
+          `${_("Display")} ${savedScreen + 1} (${_("Disconnected")})`,
+          savedScreen
+        ));
+      }
 
       this._monitorScreenRow = new Adw.ComboRow({
         title: _("Display"),
@@ -749,7 +751,8 @@ export const ProfileEditorDialog = GObject.registerClass(
       });
 
       this._monitorScreenRow.connect("notify::selected", () => {
-        this._updateWindow({ monitorScreen: this._monitorScreenRow.selected });
+        const item = this._monitorScreenRow.selected_item;
+        if (item) this._updateWindow({ monitorScreen: item.value });
       });
 
       return this._monitorScreenRow;
@@ -912,16 +915,4 @@ function setAppIconImage(image, app) {
 
   image.clear();
   image.set_from_gicon(Gio.icon_new_for_string(appIconString));
-}
-
-/**
- * Clamps a number to an inclusive range.
- *
- * @param {number} value - Candidate value.
- * @param {number} lower - Minimum value.
- * @param {number} upper - Maximum value.
- * @returns {number} Clamped value.
- */
-function clamp(value, lower, upper) {
-  return Math.max(lower, Math.min(value, upper));
 }
