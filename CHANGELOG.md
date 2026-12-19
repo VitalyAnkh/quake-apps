@@ -1,3 +1,33 @@
+## [1.0.2](https://github.com/VitalyAnkh/quake-apps/compare/v1.0.1...v1.0.2) (2026-12-19)
+
+### Bug Fixes
+
+* **animation:** cancel owned window slides during teardown ([b28cd6d](https://github.com/VitalyAnkh/quake-apps/commit/b28cd6d7b303ada023cb3335b35fd0ca284cc2a8))
+* **animation:** preserve Shell cleanup on interrupted close ([4e172c4](https://github.com/VitalyAnkh/quake-apps/commit/4e172c45be6770d698900fdb4c265ff4eb98dc9a))
+* **focus:** cancel automatic hides when focus returns to the dropdown ([0b12f4e](https://github.com/VitalyAnkh/quake-apps/commit/0b12f4e56fe01afd3a2f58c4571d2a5c87e8cf92))
+* **launch:** offer a one-shot escape for windowless resident apps ([70fad3b](https://github.com/VitalyAnkh/quake-apps/commit/70fad3bfac3f9f8396ff5d21591befda444e3129))
+* **prefs:** apply row actions to the latest profile list ([89b8fab](https://github.com/VitalyAnkh/quake-apps/commit/89b8fab95ee746a028a4851916df8a1670d7fc80))
+* **prefs:** commit typed spin values before saving a profile ([5409109](https://github.com/VitalyAnkh/quake-apps/commit/5409109b4c0145c0cee9e03afcb383908af714fd))
+* **prefs:** merge concurrent edits to individual profile fields ([1eb852e](https://github.com/VitalyAnkh/quake-apps/commit/1eb852eab1f3128ce3666f640bbcc053380f2cde))
+* **prefs:** preserve offline display selections across edits ([b9b4247](https://github.com/VitalyAnkh/quake-apps/commit/b9b4247c1a5669b1c52caff0b22965b5add00b54))
+* **prefs:** release cancelled shortcut capture windows ([1f35d90](https://github.com/VitalyAnkh/quake-apps/commit/1f35d90bbff4e72ebacfff48c1874ccbdff494f4))
+* **prefs:** render shortcut labels and app metadata as text ([47ca50d](https://github.com/VitalyAnkh/quake-apps/commit/47ca50d2a28ff5f0a779fdd10f5ddbb09fdaf412))
+* release withdrawn windows without touching disposed actors ([08d5b30](https://github.com/VitalyAnkh/quake-apps/commit/08d5b30f1528d05d52d2c03b03499aabb343fa35))
+* resume existing app windows before starting a session ([2edab98](https://github.com/VitalyAnkh/quake-apps/commit/2edab98b034c2c05db7bbc3dcaf491b730796507))
+* **session:** hand off identities during a rapid re-enable ([d0f8296](https://github.com/VitalyAnkh/quake-apps/commit/d0f829630e5286d0f28584bb9a2a292859659193))
+* **session:** preserve withdrawn client identity across re-enable ([647c520](https://github.com/VitalyAnkh/quake-apps/commit/647c520ba9c2a62f0205c80f944b8b697e02ca99))
+* **shell:** release skipped effects when managed windows close ([9cd8065](https://github.com/VitalyAnkh/quake-apps/commit/9cd8065580d56d83b4dd4fd13836b18037f6c61a))
+* **shortcuts:** handle rejected GSettings slot writes ([f8f4587](https://github.com/VitalyAnkh/quake-apps/commit/f8f4587664d577ea9d982fbe34076a976150fa53))
+* **shortcuts:** keep typing keys available to applications ([2b43649](https://github.com/VitalyAnkh/quake-apps/commit/2b436498b41830e5204ffb682a6ce9d9c8601f18))
+* **shortcuts:** namespace Shell bindings and remove only owned slots ([1620c51](https://github.com/VitalyAnkh/quake-apps/commit/1620c518ec81974ef1e511c0ff2f7530bd8ebd5a))
+* show minimized windows before testing keyboard focus ([9bc7eed](https://github.com/VitalyAnkh/quake-apps/commit/9bc7eed5323c518d488b5830646153d068424c2b))
+
+### Performance Improvements
+
+* **prefs:** resolve each desktop entry directly by ID ([9e9d82c](https://github.com/VitalyAnkh/quake-apps/commit/9e9d82c2fa3551c01d67a5c0c3f0eb8a60054d16))
+* **shell:** skip stack inspection for unmanaged windows ([23a6612](https://github.com/VitalyAnkh/quake-apps/commit/23a6612d053daf796430ab8144aeb32ac8eb4925))
+* **shortcuts:** skip unchanged and empty settings mirrors ([f36fcbd](https://github.com/VitalyAnkh/quake-apps/commit/f36fcbd131763102ab2fa3edabdf2a2665ec7851))
+
 ## [1.0.1](https://github.com/VitalyAnkh/quake-apps/compare/v1.0.0...v1.0.1) (2026-12-08)
 
 ### Bug Fixes
