@@ -16,6 +16,14 @@ const { ExtensionPreferences } = await import("resource:///org/gnome/Shell/Exten
 const dir = Gio.File.new_for_path(path);
 const metadata = JSON.parse(new TextDecoder().decode(dir.get_child("metadata.json").load_contents(null)[1]));
 const { default: Preferences } = await import(dir.get_child("prefs.js").get_uri());
+const { isShortcutAcceleratorStringValid } = await import(dir.get_child("prefs-profile-dialog.js").get_uri());
+for (const key of ["b", "<Shift>b", "space", "Return", "<Shift>Tab", "1"]) {
+    if (isShortcutAcceleratorStringValid(key)) throw new Error(`Unsafe global shortcut ${key}`);
+}
+for (const key of ["F8", "grave", "<Ctrl><Shift>e", "<Super>t", "<Alt>Tab", "XF86AudioPlay"]) {
+    if (!isShortcutAcceleratorStringValid(key)) throw new Error(`Rejected shortcut ${key}`);
+}
+print("Global shortcut checks passed");
 const prefs = new Preferences({ ...metadata, dir, path });
 ExtensionPreferences.lookupByUUID = uuid => uuid === metadata.uuid ? prefs : null;
 const settings = prefs.getSettings();

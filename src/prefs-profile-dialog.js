@@ -25,6 +25,7 @@ import Gio from "gi://Gio";
 import Gtk from "gi://Gtk";
 import { gettext as _ } from "resource:///org/gnome/Shell/Extensions/js/extensions/prefs.js";
 import { createDefaultProfile, MONITOR_MODES } from "./profile-store.js";
+import { globalShortcutKey } from "./profile-validation.js";
 import {
   formatProfileValidationErrors,
   normalizeProfileForPreferencesEdit,
@@ -141,10 +142,9 @@ const GenericStringObjectModel = GObject.registerClass(
  * @returns {boolean} Whether the accelerator is valid for storage.
  */
 export function isValidAccel(mask, keyval) {
-  return (
-    Gtk.accelerator_valid(keyval, mask) ||
-    (keyval === Gdk.KEY_Tab && mask !== 0)
-  );
+  if (!Gtk.accelerator_valid(keyval, mask) && !(keyval === Gdk.KEY_Tab && mask !== 0))
+    return false;
+  return globalShortcutKey(Gtk.accelerator_name(keyval, mask)) !== null;
 }
 
 /**
@@ -192,6 +192,7 @@ export function createProfileValidationMessageMap() {
     ["invalid-profiles", _("Profile data must be a list.")],
     ["invalid-profiles-json", _("Profile data is not valid JSON.")],
     ["invalid-shortcut-accelerator", _("Choose a valid keyboard shortcut.")],
+    ["unsafe-shortcut", _("Use a function key or add Ctrl, Alt or Super to your shortcut.")],
     [
       "profile-changed",
       _(
@@ -253,7 +254,7 @@ export function getSelectableApps() {
 export function openShortcutEditor(page, onShortcut) {
   const controller = new Gtk.EventControllerKey();
   const statusPage = new Adw.StatusPage({
-    description: _("Enter new shortcut for this profile"),
+    description: _("Use a function key or add Ctrl, Alt or Super to your shortcut."),
     icon_name: "preferences-desktop-keyboard-shortcuts-symbolic",
   });
   const toolbarView = new Adw.ToolbarView({

@@ -9,6 +9,7 @@ import {
 } from "../src/profile-store.js";
 import {
   getValidRuntimeProfiles,
+  globalShortcutKey,
   validateProfiles,
 } from "../src/profile-validation.js";
 
@@ -36,6 +37,29 @@ function assertErrorIncludes(error, expected) {
 }
 
 describe("profile-validation", () => {
+  it("rejects plain typing, shift-only text and navigation keys even outside GTK", () => {
+    for (const shortcut of ["b", "1", "space", "KP_1", "<Shift>b", "Return", "<Shift>Tab",
+      "Cyrillic_ya", "kana_A", "Left", "<unknown>t", "0x38", "<Control>", "F36"]) {
+      const p = createDefaultProfile({ appId: "demo.desktop", shortcut });
+      assert.equal(validateProfiles([p]).errors[0].code, "unsafe-shortcut", shortcut);
+      assert.deepEqual(getValidRuntimeProfiles([p]), []);
+    }
+    for (const shortcut of ["<Ctrl>b", "<Super>1", "<Alt>Tab", "F1", "F35", "<Shift>F12",
+      "XF86AudioPlay", "AudioMute", "Print", "grave", "<Control><Shift>e"]) {
+      assert.ok(globalShortcutKey(shortcut), shortcut);
+    }
+  });
+
+  it("compares modifier aliases, case and order without rewriting the stored accelerator", () => {
+    const first = createDefaultProfile({ id: "a", appId: "a.desktop", shortcut: "<Ctrl><Shift>E" });
+    for (const shortcut of ["<Shift><Control>e", "<Primary><Shift>e", "<ctl><shift>e"]) {
+      const second = createDefaultProfile({ id: "b", appId: "b.desktop", shortcut });
+      assert.equal(validateProfiles([first, second]).errors[0].code, "duplicate-shortcut");
+      assert.deepEqual(getValidRuntimeProfiles([first, second]), []);
+      assert.equal(second.shortcut, shortcut);
+    }
+  });
+
   it("reports non-array profile lists as invalid", () => {
     for (const profiles of [null, {}, "not-array"]) {
       const result = validateProfiles(profiles);

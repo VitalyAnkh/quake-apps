@@ -29,7 +29,10 @@ presses toggle just the selected window. For a separate window, configure
 the application's new-window argument; custom launches leave existing
 windows alone.
 
-Assign each global shortcut to only one handler. For Warp, disable its own
+Use Ctrl, Alt, Super or another non-Shift modifier for typing keys. Function
+keys, the traditional grave key and common media keys can be used alone.
+Assign each global shortcut
+to only one handler. For Warp, disable its own
 **Global Hotkey > Show/hide all windows** if Quake Apps owns the same key.
 Warp can withdraw its windows from the desktop while keeping the terminal
 sessions alive. If a previously managed client is still running with no

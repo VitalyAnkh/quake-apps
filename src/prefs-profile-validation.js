@@ -434,12 +434,13 @@ function appendShortcutAcceleratorErrors(
     return;
   }
 
+  const rejected = new Set(errors.filter(e => e.code === "unsafe-shortcut").map(e => e.profileIndex));
   for (const [profileIndex, profile] of profiles.entries()) {
     if (!isProfileRecord(profile) || !isNonEmptyString(profile.shortcut)) {
       continue;
     }
 
-    if (isShortcutValid(profile.shortcut, isShortcutAcceleratorValid)) {
+    if (rejected.has(profileIndex) || isShortcutValid(profile.shortcut, isShortcutAcceleratorValid)) {
       continue;
     }
 

@@ -20,6 +20,38 @@
 
 import { MAX_PROFILE_COUNT } from "./profile-store.js";
 
+const MODIFIERS = new Map([
+    ["ctrl", "control"], ["ctl", "control"], ["primary", "control"],
+    ["control", "control"], ["alt", "alt"], ["super", "super"],
+    ["shift", "shift"], ["meta", "meta"], ["hyper", "hyper"],
+]);
+
+/**
+ * Decode GTK accelerator names without loading GTK in Shell. Function keys
+ * and dedicated hardware keys can stand alone; Shift alone still types text.
+ *
+ * @param {string} shortcut - Stored accelerator.
+ * @returns {string|null} Comparison key, or null for unsafe global bindings.
+ */
+export function globalShortcutKey(shortcut) {
+    if (!isNonEmptyString(shortcut)) return null;
+    const parts = shortcut.toLowerCase().split(">");
+    const key = parts.pop().replace(/^xf86/, "");
+    if (!key || /[<>\s]/.test(key)) return null;
+    const mods = new Set();
+    for (const part of parts) {
+        const modifier = MODIFIERS.get(part.slice(1));
+        if (!part.startsWith("<") || !modifier) return null;
+        mods.add(modifier);
+    }
+    if (!mods.size || (mods.size === 1 && mods.has("shift"))) {
+        // Keep the traditional Quake key and common dedicated hardware keys.
+        const dedicated = /^(?:grave|asciitilde|f(?:[1-9]|[12]\d|3[0-5])|pause|break|print|scroll_lock|menu|(?:audio|monbrightness|kbdbrightness|launch)[a-z0-9]+)$/;
+        if (!dedicated.test(key)) return null;
+    }
+    return [...mods].sort().concat(key).join("+");
+}
+
 const REQUIRED_PROFILE_FIELDS = Object.freeze([
   Object.freeze({ field: "id", code: "missing-id" }),
   Object.freeze({ field: "appId", code: "missing-app" }),
@@ -155,6 +187,16 @@ function createSeenFieldMaps() {
 function validateProfileShape(profile, profileIndex, errors) {
   validateRequiredProfileFields(profile, profileIndex, errors);
   validateEnabledField(profile, profileIndex, errors);
+  if (isNonEmptyString(profile.shortcut) && !globalShortcutKey(profile.shortcut)) {
+    errors.push(createValidationError({
+      code: "unsafe-shortcut",
+      scope: "profile",
+      field: "shortcut",
+      profileIndex,
+      profileId: getProfileDiagnosticId(profile),
+      value: profile.shortcut,
+    }));
+  }
 }
 
 /**
@@ -264,15 +306,16 @@ function collectUniqueField(profile, profileIndex, field, seen, code, errors) {
     return;
   }
 
-  if (!seen.has(value)) {
-    seen.set(value, {
+  const identity = field === "shortcut" ? (globalShortcutKey(value) ?? value) : value;
+  if (!seen.has(identity)) {
+    seen.set(identity, {
       profileId: getProfileDiagnosticId(profile),
       profileIndex,
     });
     return;
   }
 
-  const otherProfile = seen.get(value);
+  const otherProfile = seen.get(identity);
 
   errors.push(
     createValidationError({
