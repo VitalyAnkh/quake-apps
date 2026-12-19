@@ -105,6 +105,14 @@ if (current()[0].window.monitorScreen !== 0) throw new Error("Could not select t
 print("Offline monitor checks passed");
 
 const other = createDefaultProfile({ id: "other", appId: "other.desktop", shortcut: "F9" });
+const combo = { ...current()[0], shortcut: "<Control><Shift>e" };
+const comboRow = prefs._createProfileRow(parent, settings, [combo], combo, 0);
+const [, key, modifiers] = Gtk.accelerator_parse(combo.shortcut);
+const expectedLabel = Gtk.accelerator_get_label(key, modifiers);
+if (comboRow.use_markup || ![...widgets(comboRow)].some(w =>
+    w instanceof Gtk.Label && w.get_text().startsWith(expectedLabel)))
+    throw new Error("Shortcut label was parsed as markup");
+print("Shortcut label checks passed");
 const toggle = firstRow().find(w => w instanceof Gtk.Switch);
 const edited = current()[0];
 edited.window.animationTime = 63;

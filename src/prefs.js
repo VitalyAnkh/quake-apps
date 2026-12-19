@@ -130,12 +130,11 @@ export default class QuakeAppsPreferences extends ExtensionPreferences {
    */
   _createProfileRow(window, settings, profiles, profile, profileIndex) {
     const app = this._findApp(profile.appId);
-    const title = app ? app.get_display_name() : _("Application not found");
-    const row = new Adw.ActionRow({
-      title,
-      subtitle: `${profile.shortcut || _("No shortcut")} · ${profile.window.verticalSize}% × ${profile.window.horizontalSize}%`,
-      activatable: true,
-    });
+    const row = new Adw.ActionRow({ use_markup: false, activatable: true });
+    row.title = app ? app.get_display_name() : _("Application not found");
+    const [parsed, key, modifiers] = Gtk.accelerator_parse(profile.shortcut);
+    const label = parsed && key ? Gtk.accelerator_get_label(key, modifiers) : profile.shortcut;
+    row.subtitle = `${label || _("No shortcut")} · ${profile.window.verticalSize}% × ${profile.window.horizontalSize}%`;
     const enableSwitch = new Gtk.Switch({
       active: isProfileEnabledActive(profile),
       valign: Gtk.Align.CENTER,

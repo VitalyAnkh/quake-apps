@@ -351,11 +351,9 @@ export const AppChooserDialog = GObject.registerClass(
         return;
       }
 
-      const row = new Adw.ActionRow({
-        title: getAppDisplayName(app),
-        subtitle: appId,
-        activatable: true,
-      });
+      const row = new Adw.ActionRow({ use_markup: false, activatable: true });
+      row.title = getAppDisplayName(app);
+      row.subtitle = appId;
 
       row.add_prefix(getAppIconImage(app));
       this._group.add(row);
@@ -428,9 +426,10 @@ export const ProfileEditorDialog = GObject.registerClass(
 
       this._appRow = new Adw.ActionRow({
         title: _("Application"),
-        subtitle: this._profile.appId || _("Select Application"),
+        use_markup: false,
         activatable: true,
       });
+      this._appRow.subtitle = this._profile.appId || _("Select Application");
       this._appIcon = getAppIconImage(getDesktopAppInfo(this._profile.appId));
       this._appRow.add_prefix(this._appIcon);
       this._appRow.connect("activated", () => this._openAppChooser());
