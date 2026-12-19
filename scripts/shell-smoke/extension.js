@@ -134,6 +134,10 @@ export default class SmokeDriver extends Extension {
                     await until(() => !app.get_windows().length && !mode()?.appWindow, "withdrawal");
                     await wait(220);
                     ext.disable();
+                    if (scenario === "approve") {
+                        // Exercise persisted state as if Shell had replaced the instance.
+                        ext._clientSnapshot = null;
+                    }
                     ext.enable();
                     await invoke();
                     const prompt = mode()._resumeNotice;

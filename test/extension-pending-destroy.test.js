@@ -4,10 +4,11 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { describe, it } from "node:test";
 import { URL } from "node:url";
+import { ClientRegistry } from "../src/client-registry.js";
 import { PendingProfileActions } from "../src/pending-profile-actions.js";
 import { diffProfiles } from "../src/profile-diff.js";
 
-function loadExtensionClass() {
+function loadExtensionClass(shell = {}) {
   const sourceUrl = new URL("../src/extension.js", import.meta.url);
   const source = readFileSync(sourceUrl, "utf8")
     .replace(/^import[\s\S]*?;\n/gm, "")
@@ -30,6 +31,8 @@ function loadExtensionClass() {
     "validateProfiles",
     "QuakeMode",
     "ShellPatchCoordinator",
+    "ClientRegistry",
+    "GLib",
     `${source}\nreturn QuakeAppsExtension;`
   );
 
@@ -41,19 +44,30 @@ function loadExtensionClass() {
     {
       ActionMode: { NORMAL: 1, OVERVIEW: 2, POPUP: 4 },
       AppSystem: { get_default: () => ({}) },
+      Global: { get: () => shell },
     },
     class Extension {},
     (message) => message,
     { notify() {}, wm: {} },
     () => true,
     PendingProfileActions,
-    class ProfileBindingController {},
+    class ProfileBindingController {
+      retryPendingBindingRemovals() {}
+      clearProfileShortcutSlots() {}
+    },
     diffProfiles,
     () => [],
     (profiles) => profiles,
     () => ({ errors: [], valid: true }),
     FakeQuakeMode,
-    class ShellPatchCoordinator {}
+    class ShellPatchCoordinator {
+      install() {}
+      uninstall() {}
+    },
+    ClientRegistry,
+    { Variant: class {
+      constructor(_type, rows) { this.deepUnpack = () => rows; }
+    } }
   );
 }
 
@@ -138,6 +152,40 @@ function profile(overrides = {}) {
     ...overrides,
   };
 }
+
+it("hands off new and cleared identities before Shell finishes saving", () => {
+    let stored = null;
+    let pending = null;
+    const Extension = loadExtensionClass({
+        get_runtime_state: () => stored,
+        set_runtime_state: (_key, value) => { pending = value; },
+    });
+    const ext = new Extension();
+    ext.getSettings = () => ({ connect: () => 1, disconnect() {} });
+    ext._reloadProfiles = () => {};
+    const app = profile();
+    const identity = { pid: 123, start: "456" };
+    ext.enable();
+    ext._clients.remember(app, identity);
+    ext.disable();
+    assert.equal(ext._clients, null);
+    ext.enable();
+    assert.deepEqual(ext._clients.lookup(app), { ...identity, appId: app.appId });
+
+    stored = pending;
+    const fresh = new Extension();
+    fresh.getSettings = ext.getSettings;
+    fresh._reloadProfiles = ext._reloadProfiles;
+    fresh.enable();
+    assert.equal(fresh._clients.lookup(app).pid, identity.pid);
+    fresh.disable();
+
+    ext._clients.remember(app, null);
+    ext.disable();
+    ext.enable();
+    assert.equal(ext._clients.lookup(app), null);
+    ext.disable();
+});
 
 async function withMutedConsoleWarn(callback) {
   const originalWarn = console.warn;

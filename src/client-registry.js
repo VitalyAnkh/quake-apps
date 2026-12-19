@@ -70,12 +70,18 @@ export class ClientRegistry {
         this._persist();
     }
 
+    /**
+     * @returns {Array} Scalar identities only, detached from this generation.
+     */
+    snapshot() {
+        return Array.from(this._clients, ([id, { appId, pid, start }]) =>
+            [id, appId, pid, start]);
+    }
+
     /** A failed cache write must not prevent attaching a live window. */
     _persist() {
-        const rows = Array.from(this._clients, ([id, { appId, pid, start }]) =>
-            [id, appId, pid, start]);
         try {
-            this._save(rows);
+            this._save(this.snapshot());
         } catch (error) {
             console.warn(`Quake Apps: could not save session identities: ${error}`);
         }

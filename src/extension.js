@@ -48,13 +48,16 @@ const CLIENT_TYPE = "a(ssus)";
 /**
  * Load identities from the current desktop session, not from user preferences.
  *
+ * @param {string|null} [snapshot] - Latest state handed off by this instance.
  * @returns {ClientRegistry} Bounded registry shared by this generation's modes.
  */
-function loadClients() {
+function loadClients(snapshot) {
   const shell = Shell.Global.get();
   let rows;
   try {
-    rows = shell.get_runtime_state(CLIENT_TYPE, CLIENT_STATE)?.deepUnpack();
+    rows = typeof snapshot === "string"
+      ? JSON.parse(snapshot)
+      : shell.get_runtime_state(CLIENT_TYPE, CLIENT_STATE)?.deepUnpack();
   } catch (error) {
     console.warn(`Quake Apps: could not read session identities: ${error}`);
   }
@@ -70,7 +73,8 @@ export default class QuakeAppsExtension extends Extension {
     this._runtimeGeneration = Symbol("quake-apps-runtime");
     this._settings = this.getSettings();
     this._appSystem = Shell.AppSystem.get_default();
-    this._clients = loadClients();
+    this._clients = loadClients(this._clientSnapshot);
+    this._clientSnapshot = null;
     this._profiles = [];
     this._profilesById = new Map();
     this._quakeModesByProfileId = new Map();
@@ -169,6 +173,10 @@ export default class QuakeAppsExtension extends Extension {
     } finally {
       this._settings = null;
       this._appSystem = null;
+      // Runtime state writes are asynchronous. Carry even an empty snapshot
+      // across a quick re-enable, without retaining the registry or Shell.
+      if (this._clients)
+        this._clientSnapshot = JSON.stringify(this._clients.snapshot());
       this._clients = null;
       this._profiles = [];
       this._profilesById = null;
