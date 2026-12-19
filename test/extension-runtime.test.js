@@ -34,6 +34,7 @@ function createHarness(options = {}) {
   const settings = {
     set_strv(name, value) {
       setCalls.push({ name, value: [...value] });
+      if (options.rejectWrite?.(name, value)) return false;
 
       if (setErrors.has(name)) {
         const error = setErrors.get(name);
@@ -46,6 +47,7 @@ function createHarness(options = {}) {
       }
 
       strv.set(name, [...value]);
+      return true;
     },
   };
   const windowManager = {
@@ -93,6 +95,29 @@ function createHarness(options = {}) {
 }
 
 describe("profile binding controller", () => {
+  it("does not register an empty binding when GSettings returns false", () => {
+    const { controller, addCalls, registeredBindingNames, notifications, warnings } =
+      createHarness({ rejectWrite: () => true });
+    assert.equal(controller.registerProfile(profile(), 0, () => {}), false);
+    assert.equal(registeredBindingNames.size, 0);
+    assert.equal(controller._bindingActivationTokens.size, 0);
+    assert.equal(addCalls.length, 0);
+    assert.equal(notifications.length, 1);
+    assert.match(warnings[0], /rejected the shortcut write/);
+  });
+
+  it("reports rejected clears without abandoning unrelated slots", () => {
+    const { controller, strv, warnings } = createHarness({
+      rejectWrite: name => name === "quake-apps-profile-shortcut-0",
+    });
+    strv.set("quake-apps-profile-shortcut-0", ["F1"]);
+    strv.set("quake-apps-profile-shortcut-1", ["F2"]);
+    controller.clearProfileShortcutSlots();
+    assert.deepEqual(strv.get("quake-apps-profile-shortcut-0"), ["F1"]);
+    assert.deepEqual(strv.get("quake-apps-profile-shortcut-1"), []);
+    assert.match(warnings[0], /rejected the shortcut clear/);
+  });
+
   it("skips addKeybinding and keeps registering later profiles when the shortcut mirror write throws", () => {
     const {
       addCalls,

@@ -22,7 +22,7 @@ import { MAX_PROFILE_COUNT } from "./profile-store.js";
 
 /**
  * @typedef {object} ProfileBindingControllerOptions
- * @property {{ set_strv: (name: string, value: string[]) => void }} settings - GSettings-like storage.
+ * @property {{ set_strv: (name: string, value: string[]) => boolean }} settings - GSettings-like storage.
  * @property {{ addKeybinding: Function, removeKeybinding: Function }} windowManager - Shell window-manager facade.
  * @property {unknown} bindingFlags - Keybinding flags passed to addKeybinding.
  * @property {unknown} actionModes - Action modes passed to addKeybinding.
@@ -431,7 +431,9 @@ export class ProfileBindingController {
    */
   _safeSetShortcutSlot(bindingName, profile) {
     try {
-      this._settings.set_strv(bindingName, [profile.shortcut]);
+      if (!this._settings.set_strv(bindingName, [profile.shortcut])) {
+        throw new Error("GSettings rejected the shortcut write");
+      }
       return true;
     } catch (error) {
       this._warn(
@@ -450,7 +452,9 @@ export class ProfileBindingController {
    */
   _safeClearSlot(bindingName) {
     try {
-      this._settings.set_strv(bindingName, []);
+      if (!this._settings.set_strv(bindingName, [])) {
+        throw new Error("GSettings rejected the shortcut clear");
+      }
       return true;
     } catch (error) {
       this._warn(
