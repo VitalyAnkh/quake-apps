@@ -32,6 +32,9 @@ function createHarness(options = {}) {
   const addCalls = [];
   const registeredBindingNames = options.registeredBindingNames ?? new Map();
   const settings = {
+    get_strv(name) {
+      return strv.get(name) ?? [];
+    },
     set_strv(name, value) {
       setCalls.push({ name, value: [...value] });
       if (options.rejectWrite?.(name, value)) return false;
@@ -585,7 +588,9 @@ describe("profile binding controller", () => {
       setErrors: [["quake-apps-profile-shortcut-0", new Error("slot 0 failed")]],
     });
 
-    strv.set("quake-apps-profile-shortcut-1", ["<Super>b"]);
+    for (let slot = 0; slot < MAX_PROFILE_COUNT; slot++) {
+      strv.set(`quake-apps-profile-shortcut-${slot}`, ["F2"]);
+    }
 
     controller.clearProfileShortcutSlots();
 
@@ -658,17 +663,30 @@ describe("profile binding controller", () => {
     );
   });
 
-  it("clears all derived profile shortcut slots on shutdown", () => {
-    const { controller, strv } = createHarness();
+  it("never writes clean slots, but still sweeps newly discovered stale slots", () => {
+    const { controller, strv, setCalls, addCalls } = createHarness();
+    strv.set("quake-apps-profile-shortcut-0", [profile().shortcut]);
+    assert.equal(controller.registerProfile(profile(), 0, () => {}), true);
+    assert.equal(addCalls.length, 1);
+    controller.sweepProfileShortcutSlots();
+    assert.deepEqual(setCalls, []);
+    strv.set("quake-apps-profile-shortcut-5", ["F5"]);
+    controller.sweepProfileShortcutSlots();
+    controller.sweepProfileShortcutSlots();
+    assert.deepEqual(setCalls, [{ name: "quake-apps-profile-shortcut-5", value: [] }]);
+  });
+
+  it("clears only populated profile shortcut slots on shutdown", () => {
+    const { controller, strv, setCalls } = createHarness();
 
     strv.set("quake-apps-profile-shortcut-0", ["<Super>a"]);
     strv.set(`quake-apps-profile-shortcut-${MAX_PROFILE_COUNT - 1}`, ["<Super>z"]);
 
     controller.clearProfileShortcutSlots();
 
-    for (let slot = 0; slot < MAX_PROFILE_COUNT; slot += 1) {
-      assert.deepEqual(strv.get(`quake-apps-profile-shortcut-${slot}`), []);
-    }
+    assert.equal(setCalls.length, 2);
+    assert.deepEqual(strv.get("quake-apps-profile-shortcut-0"), []);
+    assert.deepEqual(strv.get(`quake-apps-profile-shortcut-${MAX_PROFILE_COUNT - 1}`), []);
   });
 
   it("does not remove any Shell binding on a clean enable", () => {
