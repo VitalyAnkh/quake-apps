@@ -26,6 +26,7 @@ import Meta from "gi://Meta";
 import { gettext as _ } from "resource:///org/gnome/shell/extensions/extension.js";
 import { PACKAGE_VERSION } from "resource:///org/gnome/shell/misc/config.js";
 import * as Main from "resource:///org/gnome/shell/ui/main.js";
+import * as MessageTray from "resource:///org/gnome/shell/ui/messageTray.js";
 import { buildLaunchCommand } from "./launch-command.js";
 import { WindowStateRestorer } from "./window-state-restorer.js";
 import { selectNewWindow } from "./window-selection.js";
@@ -134,6 +135,7 @@ export const QuakeMode = class {
       warn: (message) => _log(message),
     });
     this._clients = clients;
+    this._resumeNotice = null;
     this._internalState = QuakeMode.LIFECYCLE.READY;
 
     this._cancelLaunch = null;
@@ -306,6 +308,7 @@ export const QuakeMode = class {
 
   /** Releases a live window when its profile or the extension is disabled. */
   destroy() {
+    this._dismissResumeNotice();
     this._cancelLaunch?.();
     this._cancelSlide();
     this._windowStateRestorer.restore(this._appWindow);
@@ -318,13 +321,14 @@ export const QuakeMode = class {
   /**
    * Toggles the visibility of the app window with animations.
    *
+   * @param {boolean} [allowLaunch] - Explicit approval for this attempt only.
    * @returns {Promise<void>} A promise that resolves when the toggle operation is complete.
    */
-  async toggle() {
+  async toggle(allowLaunch = false) {
     if (!this._app || this._internalState === QuakeMode.LIFECYCLE.STARTING) return;
     if (!this.appWindow) {
       try {
-        await this._launchAppWindow();
+        await this._launchAppWindow(allowLaunch);
       } catch (error) {
         if (this._app) {
           console.warn(
@@ -358,12 +362,46 @@ export const QuakeMode = class {
     Main.activateWindow(this.appWindow);
   }
 
+  /** Close only the prompt owned by this mode. */
+  _dismissResumeNotice() {
+    const notice = this._resumeNotice;
+    this._resumeNotice = null;
+    notice?.destroy();
+  }
+
+  /** A live process may have withdrawn its windows or closed the last one. */
+  _offerLaunch() {
+    if (this._resumeNotice) return;
+    const title = this._app.get_name();
+    const body = _("The app is still running. Show its hidden windows to resume your session.");
+    const modern = typeof MessageTray.getSystemSource === "function";
+    const source = modern ? MessageTray.getSystemSource() : new MessageTray.SystemNotificationSource();
+    if (!modern) Main.messageTray.add(source);
+    const notice = modern
+      ? new MessageTray.Notification({ source, title, body, isTransient: true })
+      : new MessageTray.Notification(source, title, body);
+    if (!modern) notice.setTransient(true);
+    this._resumeNotice = notice;
+    notice.connect("destroy", () => {
+      if (this._resumeNotice === notice) this._resumeNotice = null;
+    });
+    notice.addAction(_("Launch Anyway"), () => {
+      if (this._resumeNotice !== notice || !this._app || this.appWindow) return;
+      // The notification owns its destruction when an action is activated.
+      this._resumeNotice = null;
+      this.toggle(true).catch(error => console.warn(`Quake Apps: ${error}`));
+    });
+    if (modern) source.addNotification(notice);
+    else source.showNotification(notice);
+  }
+
   /**
    * Adopts an existing normal window or waits for a cold/custom launch.
    *
+   * @param {boolean} [allowLaunch] - User requested activation even if the old process lives.
    * @returns {Promise<void>} Resolves once the new window is shown.
    */
-  async _launchAppWindow() {
+  async _launchAppWindow(allowLaunch = false) {
     this._internalState = QuakeMode.LIFECYCLE.STARTING;
     const app = this._app;
     const wm = Shell.Global.get().window_manager;
@@ -372,13 +410,15 @@ export const QuakeMode = class {
     // X11 clients can withdraw every window and appear STOPPED to Shell.
     const client = this._clients.lookup(this._profile);
     if (!before.length && client) {
-      if (processStartTime(client.pid) === client.start) {
+      if (processStartTime(client.pid) !== client.start) {
+        this._clients.remember(this._profile, null);
+      } else if (!allowLaunch) {
         this._internalState = QuakeMode.LIFECYCLE.READY;
-        Main.notify(app.get_name(), _("Show the application's hidden windows to resume your session."));
+        this._offerLaunch();
         return;
       }
-      this._clients.remember(this._profile, null);
     }
+    this._dismissResumeNotice();
     // Shell may associate a window with its application before or after map.
     const mapped = new WeakSet();
     let appId = 0;

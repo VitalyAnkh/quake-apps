@@ -34,7 +34,10 @@ Assign each global shortcut to only one handler. For Warp, disable its own
 Warp can withdraw its windows from the desktop while keeping the terminal
 sessions alive. If a previously managed client is still running with no
 desktop window, Quake Apps asks you to show its windows instead of starting
-an empty one.
+an empty one. The protection survives re-enabling the extension during the
+same desktop session. If the app actually closed its last window but kept
+running, choose **Launch Anyway** in the notification to allow a single
+launch. Quake Apps checks again for a usable window before launching.
 
 The GNOME Shell Extension - Quake Apps provides Quake-style drop-down windows for desktop applications. Configure one or more app profiles, assign each profile a shortcut, and tune each profile's size, position, launch arguments, and window behavior independently.
 

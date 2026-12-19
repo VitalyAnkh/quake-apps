@@ -66,7 +66,15 @@ function fixture(launchArgs = "", clients = new ClientRegistry([], () => {})) {
             }) },
             AppState: { STOPPED: "stopped", STARTING: "starting", RUNNING: "running" },
         },
-        Main: { notify: () => calls.push("notify") },
+        Main: { messageTray: { add() {} } },
+        MessageTray: {
+            getSystemSource: () => ({ addNotification: () => calls.push("notify") }),
+            Notification: class {
+                connect(_name, fn) { this.onDestroy = fn; }
+                addAction(_label, fn) { this.action = fn; }
+                destroy() { this.onDestroy(); }
+            },
+        },
         _: text => text,
         Meta: { WindowType: { NORMAL: 1 } },
         GLib: {
@@ -109,6 +117,7 @@ function fixture(launchArgs = "", clients = new ClientRegistry([], () => {})) {
     });
     return {
         mode,
+        globals,
         app,
         wm,
         win,
@@ -240,6 +249,48 @@ describe("cold launch", () => {
         await again.mode.toggle();
         assert.deepEqual(again.calls, ["notify"]);
         again.checkClean();
+    });
+    it("offers one opt-in launch, but prefers a window that returns before approval", async () => {
+        const ctx = fixture("", new ClientRegistry([["p_test", "test.desktop", 123, "9012"]], () => {}));
+        await ctx.mode.toggle();
+        await ctx.mode.toggle();
+        assert.deepEqual(ctx.calls, ["notify"]);
+        const notice = ctx.mode._resumeNotice;
+        ctx.map();
+        ctx.actor.is_mapped = () => true;
+        ctx.associate();
+        notice.action();
+        await new Promise(resolve => setTimeout(resolve, 0));
+        assert.deepEqual(ctx.calls, ["notify", "show"]);
+        assert.equal(ctx.mode.appWindow, ctx.win);
+        ctx.checkClean();
+    });
+    it("allows one explicit launch and invalidates the old action on disable", async () => {
+        const ctx = fixture("", new ClientRegistry([["p_test", "test.desktop", 123, "9012"]], () => {}));
+        await ctx.mode.toggle();
+        const notice = ctx.mode._resumeNotice;
+        notice.action();
+        notice.action();
+        assert.deepEqual(ctx.calls, ["notify", "desktop"]);
+        ctx.mode.destroy();
+        ctx.checkClean();
+        notice.action();
+        assert.deepEqual(ctx.calls, ["notify", "desktop"]);
+    });
+    it("disposes a pending GNOME 45 prompt and rejects a stale activation", async () => {
+        const ctx = fixture("", new ClientRegistry([["p_test", "test.desktop", 123, "9012"]], () => {}));
+        const tray = ctx.globals.MessageTray;
+        delete tray.getSystemSource;
+        tray.SystemNotificationSource = class {
+            showNotification(notice) { ctx.calls.push(notice.transient); }
+        };
+        tray.Notification.prototype.setTransient = function (value) { this.transient = value; };
+        await ctx.mode.toggle();
+        const notice = ctx.mode._resumeNotice;
+        ctx.mode.destroy();
+        notice.action();
+        assert.equal(ctx.mode._resumeNotice, null);
+        assert.deepEqual(ctx.calls, [true]);
     });
     for (const event of ["processExited", "pidReused"]) {
         it(`permits a fresh launch after the previous client is gone (${event})`, async () => {
