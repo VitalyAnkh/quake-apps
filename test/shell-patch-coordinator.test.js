@@ -49,3 +49,28 @@ it("leaves the original effect decision intact for unrelated actors", () => {
     assert.equal(wm._shouldAnimateActor(actor, ["normal"]), true);
     assert.equal(actor.ease, originalEase);
 });
+
+for (const finished of [false, true]) {
+    it(`preserves Shell's close cleanup when finished is ${finished}`, () => {
+        const { wm, actor, coordinator } = fixture();
+        const stopped = [];
+        const complete = [];
+        const ease = params => {
+            assert.equal(actor.ease, ease);
+            assert.equal(params.translation_y, -actor.height);
+            assert.equal(params.duration, 0);
+            coordinator.unregisterActor(actor);
+            params.onStopped(finished);
+            if (finished) params.onComplete?.();
+        };
+        actor.ease = ease;
+        assert.equal(wm._shouldAnimateActor(actor, ["normal"]), true);
+        actor.ease({
+            onStopped: result => stopped.push(result),
+            onComplete: () => complete.push("complete"),
+        });
+        assert.deepEqual(stopped, [finished]);
+        assert.deepEqual(complete, finished ? ["complete"] : []);
+        assert.equal(actor.ease, ease);
+    });
+}

@@ -225,17 +225,17 @@ export class ShellPatchCoordinator {
 
     pendingActors.add(actor);
 
-    actor.ease = () => {
+    actor.ease = (params) => {
       actor.ease = originalEase;
       pendingActors.delete(actor);
 
-      originalEase.call(actor, {
+      return originalEase.call(actor, {
         mode: Clutter.AnimationMode.EASE_OUT_QUAD,
         translation_y: actor.height * -1,
         duration: this._getActorAnimationDuration(actor),
-        onComplete: () => {
-          Main.wm._destroyWindowDone(Main.wm._shellwm, actor);
-        },
+        // Shell releases its destroying actor even when a transition is cancelled.
+        onStopped: params?.onStopped,
+        onComplete: params?.onComplete,
       });
     };
 
