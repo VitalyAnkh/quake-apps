@@ -15,6 +15,8 @@ export HOME="$stage/home" XDG_RUNTIME_DIR="$stage/runtime"
 export XDG_CONFIG_HOME="$stage/config" XDG_CACHE_HOME="$stage/cache"
 export XDG_STATE_HOME="$stage/state" XDG_DATA_HOME="$stage/data"
 export GSETTINGS_BACKEND=keyfile XDG_SESSION_TYPE=wayland XDG_CURRENT_DESKTOP=GNOME
+# A session-activated GVFS metadata daemon can recreate the stage after EXIT.
+export GIO_USE_VFS=local
 export LIBGL_ALWAYS_SOFTWARE=1 GALLIUM_DRIVER=llvmpipe LP_NUM_THREADS=2
 export GTK_A11Y=none GSK_RENDERER=cairo
 unset DISPLAY WAYLAND_DISPLAY XAUTHORITY DBUS_SESSION_BUS_ADDRESS DBUS_STARTER_ADDRESS
